@@ -2,13 +2,13 @@
 //  Copyright (c) 2011-2026, Voximplant, Inc. All rights reserved.
 //
 
-enum LoginError: Error, CustomStringConvertible {
+public enum LoginError: Error, CustomStringConvertible {
     case emptyCredentials
     case wrongState
     case loginFailed
     case connectFailed
 
-    var description: String {
+    public var description: String {
         switch self {
         case .emptyCredentials:
             "Both username and password fields are required."

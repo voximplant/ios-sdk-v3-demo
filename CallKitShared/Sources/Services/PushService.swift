@@ -6,7 +6,7 @@ import Foundation
 import VoximplantCore
 
 final class PushService {
-    static let shared = PushService()
+    nonisolated(unsafe) static let shared = PushService()
 
     private let client: VIClient
     private let bundleId: String

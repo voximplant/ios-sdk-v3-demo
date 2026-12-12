@@ -6,20 +6,20 @@ import AVFAudio
 import SwiftUI
 import VoximplantCore
 
-final class AudioDevicesViewModel: ObservableObject {
-    @Published var error: AudioDeviceError?
-    @Published var selectedAudioDevice: AudioDevice? {
+public final class AudioDevicesViewModel: ObservableObject {
+    @Published public var error: AudioDeviceError?
+    @Published public var selectedAudioDevice: AudioDevice? {
         didSet {
             if oldValue != selectedAudioDevice, let selectedAudioDevice {
                 selectAudioDevice(selectedAudioDevice)
             }
         }
     }
-    @Published var audioDevices: [AudioDevice] = []
+    @Published public var audioDevices: [AudioDevice] = []
 
     private let audioDeviceService: VIAudioManager
 
-    init() {
+    public init() {
         audioDeviceService = VIAudioManager.shared
         audioDeviceService.delegate = self
         updateAudioDevices()
@@ -30,9 +30,10 @@ final class AudioDevicesViewModel: ObservableObject {
             self.error = .internalError
             return
         }
-        audioDeviceService.setActiveDevice(chosenDevice) { [weak self] error in
+        nonisolated(unsafe) let viewModel = self
+        audioDeviceService.setActiveDevice(chosenDevice) { error in
             guard let error else { return }
-            self?.showErrorIfNeeded(error)
+            viewModel.showErrorIfNeeded(error)
         }
     }
 
@@ -57,35 +58,39 @@ final class AudioDevicesViewModel: ObservableObject {
     }
 
     private func showErrorIfNeeded(_ error: VIAudioDeviceError) {
+        let errorType = error.type
+        nonisolated(unsafe) let viewModel = self
         DispatchQueue.main.async {
-            switch error.type {
+            switch errorType {
             case .deviceAlreadyActive, .noSuchDeviceInDeviceList:
                 break
             case .unsupportedDevice:
-                self.error = .unsupportedDeviceDetected
+                viewModel.error = .unsupportedDeviceDetected
             case .internalError:
-                self.error = .internalError
+                viewModel.error = .internalError
             default:
-                self.error = .internalError
+                viewModel.error = .internalError
             }
         }
     }
 }
 
 extension AudioDevicesViewModel: VIAudioManagerDelegate {
-    func audioManager(_ audioManager: VIAudioManager, didReceiveError error: VIAudioDeviceError) {
+    public func audioManager(_ audioManager: VIAudioManager, didReceiveError error: VIAudioDeviceError) {
         showErrorIfNeeded(error)
     }
 
-    func audioManager(_ audioManager: VIAudioManager, didAddDevice device: VIAudioDevice) {
+    public func audioManager(_ audioManager: VIAudioManager, didAddDevice device: VIAudioDevice) {
+        nonisolated(unsafe) let viewModel = self
         DispatchQueue.main.async {
-            self.updateAudioDevices()
+            viewModel.updateAudioDevices()
         }
     }
 
-    func audioManager(_ audioManager: VIAudioManager, didRemoveDevice device: VIAudioDevice) {
+    public func audioManager(_ audioManager: VIAudioManager, didRemoveDevice device: VIAudioDevice) {
+        nonisolated(unsafe) let viewModel = self
         DispatchQueue.main.async {
-            self.updateAudioDevices()
+            viewModel.updateAudioDevices()
         }
     }
 }

@@ -24,9 +24,16 @@ struct LoginView: View {
     var body: some View {
         ZStack {
             VStack(spacing: Constants.viewsSpacing) {
-                Text("Video call demo")
-                    .font(FontSet.largeTitle)
-                    .foregroundStyle(Color.black)
+                ViewThatFits(in: .horizontal) {
+                    Text("Video Callkit helper demo")
+                        .font(FontSet.largeTitle)
+                        .lineLimit(1)
+                    Text("Video Callkit\nhelper demo")
+                        .font(FontSet.largeTitle)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                }
+                .foregroundStyle(Color.black)
                 RoundedTextField(text: $username, placeholder: "user@app.account", suffix: loginViewModel.usernameSuffix)
                 RoundedTextField(text: $password, placeholder: "Password", isSecured: true)
                 SelectedNodeView(isPresentedNodePicker: $isNodePickerPresented, selectedNode: $selectedNode)

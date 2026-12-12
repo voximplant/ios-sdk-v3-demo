@@ -2,10 +2,9 @@
 //  Copyright (c) 2011-2026, Voximplant, Inc. All rights reserved.
 //
 
-import Combine
 import PushKit
 
-protocol PushCallNotifierDelegate: AnyObject {
+public protocol PushCallNotifierDelegate: AnyObject {
     func pushCallNotifier(
         _ notifier: PushCallNotifier,
         didReceiveIncomingPush push: VoximplantPush,
@@ -13,10 +12,10 @@ protocol PushCallNotifierDelegate: AnyObject {
     )
 }
 
-final class PushCallNotifier: NSObject {
-    static let shared = PushCallNotifier()
+public final class PushCallNotifier: NSObject {
+    nonisolated(unsafe) public static let shared = PushCallNotifier()
 
-    weak var delegate: PushCallNotifierDelegate?
+    public weak var delegate: PushCallNotifierDelegate?
     private var pushToken: Data?
     private let voIPRegistry = PKPushRegistry(queue: .main)
     private let pushService = PushService.shared
@@ -34,7 +33,7 @@ final class PushCallNotifier: NSObject {
 }
 
 extension PushCallNotifier: PKPushRegistryDelegate {
-    func pushRegistry(
+    public func pushRegistry(
         _ registry: PKPushRegistry,
         didReceiveIncomingPushWith payload: PKPushPayload,
         for type: PKPushType,
@@ -44,7 +43,7 @@ extension PushCallNotifier: PKPushRegistryDelegate {
     }
 
     @available(iOS 26.4, *)
-    func pushRegistry(
+    public func pushRegistry(
         _ registry: PKPushRegistry,
         didReceiveIncomingVoIPPushWith payload: PKPushPayload,
         metadata: PKVoIPPushMetadata,
@@ -53,12 +52,12 @@ extension PushCallNotifier: PKPushRegistryDelegate {
         handleIncomingPush(payload: payload, pushCompletion: pushCompletion)
     }
 
-    func pushRegistry(_ registry: PKPushRegistry, didUpdate pushCredentials: PKPushCredentials, for type: PKPushType) {
+    public func pushRegistry(_ registry: PKPushRegistry, didUpdate pushCredentials: PKPushCredentials, for type: PKPushType) {
         pushToken = pushCredentials.token
         pushService.register(voIPPushToken: pushCredentials.token, completion: nil)
     }
 
-    func pushRegistry(_ registry: PKPushRegistry, didInvalidatePushTokenFor type: PKPushType) {
+    public func pushRegistry(_ registry: PKPushRegistry, didInvalidatePushTokenFor type: PKPushType) {
         if let pushToken {
             PushService.shared.unregister(voIPPushToken: pushToken, completion: nil)
         }

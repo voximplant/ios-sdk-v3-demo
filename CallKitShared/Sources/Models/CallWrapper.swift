@@ -2,18 +2,17 @@
 //  Copyright (c) 2011-2026, Voximplant, Inc. All rights reserved.
 //
 
-import CommonUI
 import VoximplantCalls
 
-final class CallWrapper {
-    var uuid: UUID {
+public final class CallWrapper {
+    public var uuid: UUID {
         call?.callKitUUID ?? uuidOnInit
     }
-    var hasStarted: Bool {
+    public var hasStarted: Bool {
         guard let call else { return false }
         return call.state.isOneOf(.connected, .connecting, .reconnecting)
     }
-    weak var delegate: VICallDelegate? {
+    public weak var delegate: VICallDelegate? {
         willSet {
             call?.delegate = nil
         }
@@ -21,7 +20,7 @@ final class CallWrapper {
             call?.delegate = delegate
         }
     }
-    var call: VICall? {
+    public var call: VICall? {
         willSet {
             call?.delegate = nil
         }
@@ -33,13 +32,13 @@ final class CallWrapper {
     private var uuidOnInit: UUID
     private var pushProcessingCompletion: (() -> Void)?
 
-    init(uuid: UUID, call: VICall?, withPushCompletion pushProcessingCompletion: (() -> Void)? = nil) {
+    public init(uuid: UUID, call: VICall?, withPushCompletion pushProcessingCompletion: (() -> Void)? = nil) {
         self.uuidOnInit = uuid
         self.call = call
         self.pushProcessingCompletion = pushProcessingCompletion
     }
 
-    func completePushProcessing() {
+    public func completePushProcessing() {
         self.pushProcessingCompletion?()
         self.pushProcessingCompletion = nil
     }

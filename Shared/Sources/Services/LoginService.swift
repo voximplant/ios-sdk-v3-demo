@@ -5,12 +5,12 @@
 import Combine
 import VoximplantCore
 
-final class LoginService {
-    static let shared = LoginService()
+public final class LoginService {
+    public nonisolated(unsafe) static let shared = LoginService()
 
-    @Published private(set) var isLoggedIn = false
-    private(set) var displayName = ""
-    let usernameSuffix = ".voximplant.com"
+    @Published public private(set) var isLoggedIn = false
+    public private(set) var displayName = ""
+    public let usernameSuffix = ".voximplant.com"
 
     private var username: String {
         userDefaults.string(forKey: "username") ?? ""
@@ -31,7 +31,9 @@ final class LoginService {
         client.delegate = self
     }
 
-    func login(completion: @escaping (Result<String, LoginError>) -> Void) {
+    public func login(completion: @escaping (Result<String, LoginError>) -> Void) {
+        // The SDK invokes connect and login completions on its delegate queue.
+        nonisolated(unsafe) let completion = completion
         guard !username.isEmpty, !password.isEmpty else {
             completion(.failure(.emptyCredentials))
             return
@@ -40,14 +42,14 @@ final class LoginService {
         case .disconnected:
             client.connect(to: selectedNode) { [weak self] error in
                 guard let self else { return }
-
-                guard error == nil else {
-                    DispatchQueue.main.async {
-                        completion(.failure(.connectFailed))
-                    }
+                let connected = error == nil
+                if connected {
+                    self.performLogin(completion: completion)
                     return
                 }
-                self.performLogin(completion: completion)
+                DispatchQueue.main.async {
+                    completion(.failure(.connectFailed))
+                }
             }
         case .connected:
             performLogin(completion: completion)
@@ -59,21 +61,25 @@ final class LoginService {
         }
     }
 
-    func disconnect() {
+    public func disconnect() {
         client.disconnect()
     }
 
     private func performLogin(completion: @escaping (Result<String, LoginError>) -> Void) {
+        nonisolated(unsafe) let completion = completion
         var preparedUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
         preparedUsername = preparedUsername.contains(usernameSuffix) ? preparedUsername : preparedUsername + usernameSuffix
 
         client.login(withPassword: self.password, user: preparedUsername) { [weak self] loginResult, error in
-            guard let self else { return }
+            let displayName = loginResult?.displayName
+            let succeeded = error == nil
+            nonisolated(unsafe) let service = self
             DispatchQueue.main.async {
-                if error == nil {
-                    self.isLoggedIn = true
-                    self.displayName = loginResult?.displayName ?? self.defaultDisplayName
-                    completion(.success(self.displayName))
+                guard let service else { return }
+                if succeeded {
+                    service.isLoggedIn = true
+                    service.displayName = displayName ?? service.defaultDisplayName
+                    completion(.success(service.displayName))
                 } else {
                     completion(.failure(.loginFailed))
                 }
@@ -83,9 +89,10 @@ final class LoginService {
 }
 
 extension LoginService: VIClientSessionDelegate {
-    func client(_ client: VIClient, didDisconnectWithReason reason: VIDisconnectReason) {
+    public func client(_ client: VIClient, didDisconnectWithReason reason: VIDisconnectReason) {
+        nonisolated(unsafe) let service = self
         DispatchQueue.main.async {
-            self.isLoggedIn = false
+            service.isLoggedIn = false
         }
     }
 }

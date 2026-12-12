@@ -6,18 +6,18 @@ import Combine
 import SwiftUI
 import VoximplantCore
 
-final class LoginViewModel: ObservableObject {
-    @Published var isLoggedIn: Bool
-    @Published var loginError: LoginError?
-    @Published var displayName: String
+public final class LoginViewModel: ObservableObject {
+    @Published public var isLoggedIn: Bool
+    @Published public var loginError: LoginError?
+    @Published public var displayName: String
 
-    var usernameSuffix: String { loginService.usernameSuffix }
-    let availableNodes: [VINode]
+    public var usernameSuffix: String { loginService.usernameSuffix }
+    public let availableNodes: [VINode]
 
     private let loginService: LoginService
     private var cancellables = Set<AnyCancellable>()
 
-    init() {
+    public init() {
         self.availableNodes = VINode.allCases
         self.isLoggedIn = false
         self.displayName = ""
@@ -25,7 +25,7 @@ final class LoginViewModel: ObservableObject {
         self.observeLoginState()
     }
 
-    func login() {
+    public func login() {
         loginService.login { [weak self] result in
             guard let self else { return }
             switch result {
@@ -38,7 +38,7 @@ final class LoginViewModel: ObservableObject {
         }
     }
 
-    func logout() {
+    public func logout() {
         loginService.disconnect()
     }
 

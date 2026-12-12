@@ -4,18 +4,18 @@
 
 import CallKit
 
-extension CXProvider {
+public extension CXProvider {
     func reportIncomingCall(
         with uuid: UUID,
         from userName: String,
         displayName: String,
+        hasVideo: Bool,
         completion: @escaping (Result<Void, Error>) -> Void
     ) {
         let update = CXCallUpdate()
         update.remoteHandle = CXHandle(type: .generic, value: userName)
-        update.hasVideo = false
         update.localizedCallerName = displayName
-        update.applyVoximplantConfiguration()
+        update.applyVoximplantConfiguration(hasVideo: hasVideo)
 
         reportNewIncomingCall(with: uuid, update: update) { error in
             // CallKit can reject new incoming call in the following cases

@@ -21,7 +21,15 @@ let package = Package(
             dependencies: [
                 .product(name: "VoximplantCore", package: "ios-sdk-releases"),
             ],
-            resources: [.process("Resources/Assets.xcassets")],
+            path: "Sources",
+            exclude: [
+                // CallKit looks this filename up in the app bundle, so the CallKit apps copy it.
+                "CommonUI/Resources/noisecollector-beam.aiff",
+            ],
+            resources: [.process("CommonUI/Resources/Assets.xcassets")],
+            linkerSettings: [
+                .linkedFramework("CallKit"),
+            ],
             plugins: [.plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins")]
         ),
     ]

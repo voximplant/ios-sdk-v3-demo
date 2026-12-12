@@ -4,8 +4,9 @@
 
 import CallKit
 
-extension CXCallUpdate {
-    func applyVoximplantConfiguration() {
+public extension CXCallUpdate {
+    func applyVoximplantConfiguration(hasVideo: Bool) {
+        self.hasVideo = hasVideo
         self.supportsDTMF = true
         self.supportsHolding = false
         self.supportsGrouping = false

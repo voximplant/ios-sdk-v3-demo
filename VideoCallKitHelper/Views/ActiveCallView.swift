@@ -4,6 +4,8 @@
 
 import CommonUI
 import SwiftUI
+import UIKit
+import VoximplantCalls
 
 struct ActiveCallView: View {
     @EnvironmentObject private var callViewModel: CallViewModel
@@ -15,54 +17,208 @@ struct ActiveCallView: View {
         static let spacing: CGFloat = 40
         static let secondaryTextColor: Color = .gray100.opacity(0.6)
         static let avatarSize: CGFloat = 100
+        static let localPreviewWidth: CGFloat = 108
+        static let localPreviewHeight: CGFloat = 144
+        static let localPreviewRadius: CGFloat = 12
+        static let cardInset: CGFloat = 16
+        static let cardRadius: CGFloat = 28
+        static let avatarIconSize: CGFloat = 56
+        static let cardButtonSize: CGFloat = 48
     }
 
     var body: some View {
         ZStack {
             backgroundView
+            fullScreenVideo
 
             VStack(spacing: Constants.spacing) {
-                VStack {
-                    AvatarPlaceholder(size: Constants.avatarSize)
-
-                    switch callViewModel.data.state {
-                    case .incomingCall(let displayName):
-                        VStack {
-                            Text(displayName)
-                                .font(FontSet.largeTitle)
-                                .foregroundStyle(Color.gray100)
-                            Text("is calling")
-                                .font(FontSet.bodyLarge)
-                                .foregroundStyle(Constants.secondaryTextColor)
-                        }
-                    case .callConnected(let displayName):
-                        VStack {
-                            Text(displayName)
-                                .font(FontSet.largeTitle)
-                                .foregroundStyle(Color.gray100)
-                            Text(formatDuration(callViewModel.data.duration))
-                                .font(FontSet.bodyLarge)
-                                .foregroundStyle(Constants.secondaryTextColor)
-                        }
-                    case .callConnecting:
-                        Text("Connecting...")
-                            .font(FontSet.largeTitle)
-                            .foregroundStyle(Color.gray100)
-                    case .noCall:
-                        EmptyView()
-                    }
-
+                if showsVideo {
                     LoadingToastView(text: "Reconnecting...", isPresented: $callViewModel.isReconnecting)
+                } else {
+                    callStatus
+                        .padding(.horizontal, Constants.padding)
                 }
                 Spacer()
-                CallSettingsView()
-                    .environmentObject(audioDevicesViewModel)
-                CallAcceptView()
+                if showsVideo {
+                    VStack(spacing: Constants.spacing / 2) {
+                        if callViewModel.remoteVideoStream != nil {
+                            localPreview
+                        }
+                        remoteVideoControls
+                            .padding(.horizontal, Constants.cardInset)
+                    }
+                } else {
+                    CallSettingsView()
+                        .environmentObject(audioDevicesViewModel)
+                        .padding(.horizontal, Constants.padding)
+                    CallAcceptView()
+                        .padding(.horizontal, Constants.padding)
+                }
             }
             .padding(.top, Constants.topPadding)
             .padding(.bottom, Constants.padding)
-            .padding(.horizontal, Constants.padding)
             .toast(error: $audioDevicesViewModel.error)
+        }
+    }
+
+    private var showsVideo: Bool {
+        callViewModel.localVideoStream != nil || callViewModel.remoteVideoStream != nil
+    }
+
+    @ViewBuilder
+    private var fullScreenVideo: some View {
+        if let remoteVideoStream = callViewModel.remoteVideoStream {
+            VIVideoRendererView(videoStream: remoteVideoStream, resizeMode: .fill)
+                .ignoresSafeArea()
+        } else if let localVideoStream = callViewModel.localVideoStream {
+            VIVideoRendererView(videoStream: localVideoStream, resizeMode: .fill)
+                .ignoresSafeArea()
+        }
+    }
+
+    @ViewBuilder
+    private var localPreview: some View {
+        if let localVideoStream = callViewModel.localVideoStream {
+            VIVideoRendererView(videoStream: localVideoStream, resizeMode: .fill)
+                .frame(width: Constants.localPreviewWidth, height: Constants.localPreviewHeight)
+                .clipShape(RoundedRectangle(cornerRadius: Constants.localPreviewRadius))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Constants.localPreviewRadius)
+                        .stroke(Color.white.opacity(0.9), lineWidth: 2)
+                )
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.horizontal, Constants.padding)
+        }
+    }
+
+    private var callStatus: some View {
+        VStack {
+            AvatarPlaceholder(size: Constants.avatarSize)
+
+            switch callViewModel.data.state {
+            case .incomingCall(let displayName):
+                VStack {
+                    Text(displayName)
+                        .font(FontSet.largeTitle)
+                        .foregroundStyle(Color.gray100)
+                    Text("is calling")
+                        .font(FontSet.bodyLarge)
+                        .foregroundStyle(Constants.secondaryTextColor)
+                }
+            case .callConnected(let displayName):
+                VStack {
+                    Text(displayName)
+                        .font(FontSet.largeTitle)
+                        .foregroundStyle(Color.gray100)
+                    Text(formatDuration(callViewModel.data.duration))
+                        .font(FontSet.bodyLarge)
+                        .foregroundStyle(Constants.secondaryTextColor)
+                }
+            case .callConnecting:
+                Text("Connecting...")
+                    .font(FontSet.largeTitle)
+                    .foregroundStyle(Color.gray100)
+            case .noCall:
+                EmptyView()
+            }
+
+            LoadingToastView(text: "Reconnecting...", isPresented: $callViewModel.isReconnecting)
+        }
+    }
+
+    private var remoteVideoControls: some View {
+        VStack(spacing: 20) {
+            HStack(spacing: 12) {
+                participantAvatar
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(participantName)
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(Color.gray100)
+                    if case .callConnected = callViewModel.data.state {
+                        Text(formatDuration(callViewModel.data.duration))
+                            .font(FontSet.body)
+                            .foregroundStyle(Color.gray100.opacity(0.85))
+                    }
+                }
+                Spacer(minLength: 8)
+                Button {
+                    callViewModel.endCall()
+                } label: {
+                    Image(systemName: "phone.down.fill")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: Constants.cardButtonSize, height: Constants.cardButtonSize)
+                        .background(Color.red)
+                        .clipShape(Circle())
+                }
+            }
+
+            HStack(spacing: 28) {
+                muteButton
+                audioRouteButton
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .padding(20)
+        .background {
+            RoundedRectangle(cornerRadius: Constants.cardRadius, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: Constants.cardRadius, style: .continuous)
+                        .fill(Color.black.opacity(0.45))
+                )
+        }
+    }
+
+    private var participantAvatar: some View {
+        Image(uiImage: UIImage(systemName: "person.circle.fill") ?? UIImage())
+            .resizable()
+            .scaledToFit()
+            .foregroundStyle(Color.gray100)
+            .frame(width: Constants.avatarIconSize, height: Constants.avatarIconSize)
+            .background(Color.white.opacity(0.16))
+            .clipShape(Circle())
+    }
+
+    private var participantName: String {
+        switch callViewModel.data.state {
+        case .callConnected(let displayName), .incomingCall(let displayName):
+            displayName
+        case .callConnecting:
+            "Connecting..."
+        case .noCall:
+            ""
+        }
+    }
+
+    private var muteButton: some View {
+        Button {
+            callViewModel.toggleMute()
+        } label: {
+            Image(systemName: callViewModel.data.isMuted ? "mic.slash.fill" : "mic.fill")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(callViewModel.data.isMuted ? .black : .white)
+                .frame(width: Constants.cardButtonSize, height: Constants.cardButtonSize)
+                .background(callViewModel.data.isMuted ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.black.opacity(0.35)))
+                .clipShape(Circle())
+        }
+    }
+
+    private var audioRouteButton: some View {
+        Menu {
+            Picker("Select device", selection: $audioDevicesViewModel.selectedAudioDevice) {
+                ForEach(audioDevicesViewModel.audioDevices) { device in
+                    Text(device.name)
+                        .tag(device)
+                }
+            }
+        } label: {
+            Image(systemName: "speaker.wave.2.fill")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: Constants.cardButtonSize, height: Constants.cardButtonSize)
+                .background(Color.black.opacity(0.35))
+                .clipShape(Circle())
         }
     }
 

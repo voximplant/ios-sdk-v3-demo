@@ -17,6 +17,8 @@ final class CallViewModel: NSObject, ObservableObject {
     @Published var isReconnecting = false
     @Published var callError: CallError?
     @Published private(set) var data = CallData()
+    @Published private(set) var localVideoStream: VILocalVideoStream?
+    @Published private(set) var remoteVideoStream: VIRemoteVideoStream?
 
     private var currentCall: CallWrapper? {
         willSet {
@@ -198,6 +200,21 @@ extension CallViewModel: VICallDelegate {
         DispatchQueue.main.async {
             self.data.state = .callConnected(call.userDisplayName ?? "Unknown user")
             self.startDurationTimer()
+        }
+    }
+
+    func call(_ call: VICall, didAddRemoteVideoStream videoStream: VIRemoteVideoStream) {
+        guard currentCall?.call == call else { return }
+        DispatchQueue.main.async {
+            self.remoteVideoStream = videoStream
+        }
+    }
+
+    func call(_ call: VICall, didRemoveRemoteVideoStream videoStream: VIRemoteVideoStream) {
+        guard currentCall?.call == call else { return }
+        DispatchQueue.main.async {
+            guard self.remoteVideoStream?.id == videoStream.id else { return }
+            self.remoteVideoStream = nil
         }
     }
 
@@ -455,12 +472,20 @@ extension CallViewModel {
         callSettings.callKitSupport = true
         guard cameraGranted, let localVideoStream = VILocalVideoStream(videoSource: cameraSource) else {
             callSettings.localVideoStream = nil
+            publishLocalVideoStream(nil)
             if !cameraGranted {
                 showError(.cameraAccessDenied)
             }
             return
         }
         callSettings.localVideoStream = localVideoStream
+        publishLocalVideoStream(localVideoStream)
+    }
+
+    private func publishLocalVideoStream(_ stream: VILocalVideoStream?) {
+        DispatchQueue.main.async {
+            self.localVideoStream = stream
+        }
     }
 
     private func showError(_ callError: CallError) {
@@ -534,6 +559,8 @@ extension CallViewModel {
     private func callClear() {
         currentCall = nil
         DispatchQueue.main.async {
+            self.localVideoStream = nil
+            self.remoteVideoStream = nil
             self.isInCall = false
             self.isReconnecting = false
             self.resetCallData()

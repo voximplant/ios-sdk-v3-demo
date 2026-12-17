@@ -6,7 +6,7 @@ import Combine
 import VoximplantCore
 
 public final class LoginService {
-    public nonisolated(unsafe) static let shared = LoginService()
+    nonisolated(unsafe) public static let shared = LoginService()
 
     @Published public private(set) var isLoggedIn = false
     public private(set) var displayName = ""

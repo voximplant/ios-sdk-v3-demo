@@ -19,6 +19,7 @@
 		B14B94B62F76684F005722E8 /* .swiftlint.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; name = .swiftlint.yml; path = ../.swiftlint.yml; sourceTree = SOURCE_ROOT; };
 		B14B96042F7ACB26005722E8 /* video-call-kit-helper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "video-call-kit-helper.entitlements"; sourceTree = "<group>"; };
 		B1C1C36C2E902C7B00147E3E /* video-call-kit-helper.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "video-call-kit-helper.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		B24509EC30D42CD7005D9AB6 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		B3E1A0122F8A1001005722E8 /* noisecollector-beam.aiff */ = {isa = PBXFileReference; lastKnownFileType = audio.aiff; name = "noisecollector-beam.aiff"; path = "../CallKitShared/Sources/Resources/noisecollector-beam.aiff"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -111,6 +112,7 @@
 		B1C1C3632E902C7B00147E3E = {
 			isa = PBXGroup;
 			children = (
+				B24509EC30D42CD7005D9AB6 /* README.md */,
 				B14B96042F7ACB26005722E8 /* video-call-kit-helper.entitlements */,
 				B14B94B62F76684F005722E8 /* .swiftlint.yml */,
 				B3E1A0122F8A1001005722E8 /* noisecollector-beam.aiff */,

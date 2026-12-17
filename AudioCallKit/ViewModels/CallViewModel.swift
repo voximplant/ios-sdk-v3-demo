@@ -4,7 +4,9 @@
 
 import AVFAudio
 import CallKit
+import CallKitShared
 import Combine
+import CommonUI
 import SwiftUI
 import VoximplantCalls
 import VoximplantCore
@@ -38,7 +40,7 @@ final class CallViewModel: NSObject, ObservableObject {
         providerConfiguration.maximumCallGroups = 1
         providerConfiguration.supportedHandleTypes = [.generic]
         providerConfiguration.ringtoneSound = "noisecollector-beam.aiff"
-        providerConfiguration.iconTemplateImageData = UIImage(resource: .callKitLogo).pngData()
+        providerConfiguration.iconTemplateImageData = UIImage.callKitLogo?.pngData()
         return CXProvider(configuration: providerConfiguration)
     }()
     private var clientIsLoggedIn = false
@@ -129,7 +131,12 @@ extension CallViewModel: VICallManagerDelegate {
                 call: call,
                 withPushCompletion: nil
             )
-            provider.reportIncomingCall(with: incomingCallUuid, from: user, displayName: displayName) { [weak self] result in
+            provider.reportIncomingCall(
+                with: incomingCallUuid,
+                from: user,
+                displayName: displayName,
+                hasVideo: false
+            ) { [weak self] result in
                 switch result {
                 case .success:
                     self?.commitPendingTransactions()
@@ -164,7 +171,7 @@ extension CallViewModel: VICallDelegate {
             provider.reportOutgoingCall(with: currentCall.uuid, connectedAt: Date())
             let callinfo = CXCallUpdate()
             callinfo.localizedCallerName = call.userDisplayName
-            callinfo.applyVoximplantConfiguration()
+            callinfo.applyVoximplantConfiguration(hasVideo: false)
             provider.reportCall(with: currentCall.uuid, updated: callinfo)
         default:
             break
@@ -234,6 +241,7 @@ extension CallViewModel: PushCallNotifierDelegate {
         let update = CXCallUpdate()
         update.remoteHandle = CXHandle(type: .generic, value: push.remoteNumber)
         update.localizedCallerName = push.remoteDisplayName
+        update.applyVoximplantConfiguration(hasVideo: false)
         provider.reportNewIncomingCall(with: push.callUuid, update: update) { [weak self] error in
             guard error != nil else { return }
             self?.currentCall?.completePushProcessing()

@@ -21,7 +21,8 @@ let package = Package(
             dependencies: [
                 .product(name: "VoximplantCore", package: "ios-sdk-releases"),
             ],
-            resources: [.process("Resources/Assets.xcassets")],
+            path: "Sources",
+            resources: [.process("CommonUI/Resources/Assets.xcassets")],
             plugins: [.plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins")]
         ),
     ]

@@ -17,6 +17,8 @@ final class CallViewModel: NSObject, ObservableObject {
     @Published var isReconnecting = false
     @Published var callError: CallError?
     @Published private(set) var data = CallData()
+    @Published private(set) var localVideoStream: VILocalVideoStream?
+    @Published private(set) var remoteVideoStream: VIRemoteVideoStream?
 
     private var currentCall: CallWrapper? {
         willSet {
@@ -35,7 +37,6 @@ final class CallViewModel: NSObject, ObservableObject {
     private let audioManager = VIAudioManager.shared
     private let callController = CXCallController()
     private var pendingEndCallActions: [UUID] = []
-    private var locallyDeclinedCallUUID: UUID?
     private let provider: CXProvider = {
         let providerConfiguration = CXProviderConfiguration()
         providerConfiguration.maximumCallsPerCallGroup = 1
@@ -57,37 +58,22 @@ final class CallViewModel: NSObject, ObservableObject {
     }
 
     func makeCall() {
-        requestCameraAccess { [weak self] granted in
-            guard let self else { return }
-            guard granted else {
-                self.showError(.cameraAccessDenied)
-                return
-            }
-            let handle = CXHandle(type: .generic, value: self.destination)
-            let action = CXStartCallAction(call: UUID(), handle: handle)
-            action.isVideo = true
-            self.callController.requestTransaction(with: [action]) { [weak self] error in
-                guard error != nil else { return }
-                self?.showError(.startCallFailed())
-            }
+        let handle = CXHandle(type: .generic, value: destination)
+        let action = CXStartCallAction(call: UUID(), handle: handle)
+        action.isVideo = true
+        callController.requestTransaction(with: [action]) { [weak self] error in
+            guard error != nil else { return }
+            self?.showError(.startCallFailed())
         }
     }
 
     func answerCall() {
         guard let uuid = currentCall?.uuid else { return }
-        requestCameraAccess { [weak self] granted in
-            guard let self else { return }
-            guard granted else {
-                self.showError(.cameraAccessDenied)
-                self.endCall()
-                return
-            }
-            let action = CXAnswerCallAction(call: uuid)
-            self.callController.requestTransaction(with: [action]) { [weak self] error in
-                guard error != nil else { return }
-                self?.showError(.answerFailed)
-                self?.callClear()
-            }
+        let action = CXAnswerCallAction(call: uuid)
+        callController.requestTransaction(with: [action]) { [weak self] error in
+            guard error != nil else { return }
+            self?.showError(.answerFailed)
+            self?.callClear()
         }
     }
 
@@ -201,13 +187,20 @@ extension CallViewModel: VICallDelegate {
         }
     }
 
+    func call(_ call: VICall, didAddRemoteVideoStream videoStream: VIRemoteVideoStream) {
+        DispatchQueue.main.async {
+            self.remoteVideoStream = videoStream
+        }
+    }
+
+    func call(_ call: VICall, didRemoveRemoteVideoStream videoStream: VIRemoteVideoStream) {
+        DispatchQueue.main.async {
+            self.remoteVideoStream = nil
+        }
+    }
+
     func call(_ call: VICall, didDisconnectWithReason reason: VICallDisconnectReason, headers: [String: String]?) {
         guard let currentCall else { return }
-        if currentCall.uuid == locallyDeclinedCallUUID {
-            locallyDeclinedCallUUID = nil
-            reportCallEnded(currentCall.uuid, .declinedElsewhere, failPendingActions: false)
-            return
-        }
         let endReason: CXCallEndedReason = reason == .answeredElsewhere ? .answeredElsewhere : .remoteEnded
         switch reason {
         case .answeredElsewhere:
@@ -291,11 +284,7 @@ extension CallViewModel: CXProviderDelegate {
             action.fail()
             return
         }
-        applyVideoSettings { granted in
-            guard granted else {
-                action.fail()
-                return
-            }
+        applyVideoSettings {
             guard let call = self.callManager.createCall(destination: self.destination, settings: self.callSettings) else {
                 action.fail()
                 return
@@ -319,11 +308,7 @@ extension CallViewModel: CXProviderDelegate {
             action.fail()
             return
         }
-        applyVideoSettings { granted in
-            guard granted else {
-                self.declineAnsweredCall(action, call: call)
-                return
-            }
+        applyVideoSettings {
             call.answer(with: self.callSettings)
             action.fulfill()
         }
@@ -405,18 +390,9 @@ extension CallViewModel: CXProviderDelegate {
 
 // MARK: - Private helpers
 extension CallViewModel {
-    private func declineAnsweredCall(_ action: CXAnswerCallAction, call: VICall) {
-        locallyDeclinedCallUUID = action.callUUID
-        provider.reportCall(with: action.callUUID, endedAt: Date(), reason: .declinedElsewhere)
-        action.fulfill()
-        call.reject(with: .decline, headers: nil)
-    }
-
-    private func reportCallEnded(_ uuid: UUID, _ endReason: CXCallEndedReason, failPendingActions: Bool = true) {
+    private func reportCallEnded(_ uuid: UUID, _ endReason: CXCallEndedReason) {
         guard currentCall?.uuid == uuid else { return }
-        if failPendingActions {
-            provider.pendingCallActions(of: CXAction.self, withCall: uuid).forEach { $0.fail() }
-        }
+        provider.pendingCallActions(of: CXAction.self, withCall: uuid).forEach { $0.fail() }
         provider.reportCall(with: uuid, endedAt: Date(), reason: endReason)
         currentCall?.completePushProcessing()
         callClear()
@@ -433,21 +409,20 @@ extension CallViewModel {
         }
     }
 
-    private func applyVideoSettings(_ continuation: @escaping (Bool) -> Void) {
+    private func applyVideoSettings(_ continuation: @escaping () -> Void) {
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         if status == .notDetermined {
             AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
                 self?.queue.async {
                     guard let self else { return }
                     self.prepareCallSettings(cameraGranted: granted)
-                    continuation(granted)
+                    continuation()
                 }
             }
             return
         }
-        let granted = status == .authorized
-        prepareCallSettings(cameraGranted: granted)
-        continuation(granted)
+        prepareCallSettings(cameraGranted: status == .authorized)
+        continuation()
     }
 
     private func prepareCallSettings(cameraGranted: Bool) {
@@ -455,12 +430,17 @@ extension CallViewModel {
         callSettings.callKitSupport = true
         guard cameraGranted, let localVideoStream = VILocalVideoStream(videoSource: cameraSource) else {
             callSettings.localVideoStream = nil
-            if !cameraGranted {
-                showError(.cameraAccessDenied)
-            }
+            publishLocalVideoStream(nil)
             return
         }
         callSettings.localVideoStream = localVideoStream
+        publishLocalVideoStream(localVideoStream)
+    }
+
+    private func publishLocalVideoStream(_ stream: VILocalVideoStream?) {
+        DispatchQueue.main.async {
+            self.localVideoStream = stream
+        }
     }
 
     private func showError(_ callError: CallError) {
@@ -534,6 +514,8 @@ extension CallViewModel {
     private func callClear() {
         currentCall = nil
         DispatchQueue.main.async {
+            self.localVideoStream = nil
+            self.remoteVideoStream = nil
             self.isInCall = false
             self.isReconnecting = false
             self.resetCallData()

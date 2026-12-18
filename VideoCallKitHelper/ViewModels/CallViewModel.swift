@@ -37,6 +37,7 @@ final class CallViewModel: NSObject, ObservableObject {
     private let audioManager = VIAudioManager.shared
     private let callController = CXCallController()
     private var pendingEndCallActions: [UUID] = []
+    private var isChangingVideo = false
     private let provider: CXProvider = {
         let providerConfiguration = CXProviderConfiguration()
         providerConfiguration.maximumCallsPerCallGroup = 1
@@ -112,7 +113,7 @@ final class CallViewModel: NSObject, ObservableObject {
             }
         } else {
             guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
-                showError(.cameraAccessDenied)
+                showError(.changeVideoFailed())
                 return
             }
             guard let stream = VILocalVideoStream(videoSource: cameraSource) else {
@@ -577,6 +578,7 @@ extension CallViewModel {
     private func callClear() {
         currentCall = nil
         DispatchQueue.main.async {
+            self.isChangingVideo = false
             self.localVideoStream = nil
             self.remoteVideoStream = nil
             self.isInCall = false

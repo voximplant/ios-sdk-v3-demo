@@ -209,6 +209,7 @@ struct ActiveCallView: View {
             HStack(spacing: 28) {
                 muteButton
                 videoButton
+                videoEffectButton
                 audioRouteButton
             }
             .frame(maxWidth: .infinity)
@@ -261,6 +262,27 @@ struct ActiveCallView: View {
                 .frame(width: Constants.cardButtonSize, height: Constants.cardButtonSize)
                 .background(isSendingVideo ? AnyShapeStyle(Color.black.opacity(0.35)) : AnyShapeStyle(Color.white))
                 .clipShape(Circle())
+        }
+    }
+
+    @ViewBuilder
+    private var videoEffectButton: some View {
+        if #available(iOS 18, *), callViewModel.localVideoStream != nil {
+            Menu {
+                Picker("Video effect", selection: $callViewModel.selectedVideoEffect) {
+                    ForEach(VideoEffect.allCases) { effect in
+                        Text(effect.title)
+                            .tag(effect)
+                    }
+                }
+            } label: {
+                Image(systemName: "wand.and.rays")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: Constants.cardButtonSize, height: Constants.cardButtonSize)
+                    .background(Color.black.opacity(0.35))
+                    .clipShape(Circle())
+            }
         }
     }
 

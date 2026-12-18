@@ -13,6 +13,7 @@
 		B2AD063F30CD83B200C52FAE /* CommonUI in Frameworks */ = {isa = PBXBuildFile; productRef = B2AD063E30CD83B200C52FAE /* CommonUI */; };
 		B3E1A0132F8A1001005722E8 /* noisecollector-beam.aiff in Resources */ = {isa = PBXBuildFile; fileRef = B3E1A0122F8A1001005722E8 /* noisecollector-beam.aiff */; };
 		B3E1A0222F8A1001005722E9 /* CallKitShared in Frameworks */ = {isa = PBXBuildFile; productRef = B3E1A0232F8A1001005722E9 /* CallKitShared */; };
+		B4E7C0012F8C2001005722E9 /* VoximplantVideoEffects in Frameworks */ = {isa = PBXBuildFile; productRef = B4E7C0022F8C2001005722E9 /* VoximplantVideoEffects */; settings = {ATTRIBUTES = (Weak, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -44,6 +45,8 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				CallViewModel.swift,
+				"CallViewModel+VideoEffects.swift",
+				VideoEffectController.swift,
 			);
 			target = B1C1C36B2E902C7B00147E3E /* video-call-kit-helper */;
 		};
@@ -103,6 +106,7 @@
 				B3E1A0222F8A1001005722E9 /* CallKitShared in Frameworks */,
 				B2A9FB382ECCD15500318510 /* VoximplantCore in Frameworks */,
 				B2A9FB372ECCD15500318510 /* VoximplantCalls in Frameworks */,
+				B4E7C0012F8C2001005722E9 /* VoximplantVideoEffects in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -146,11 +150,13 @@
 			buildRules = (
 			);
 			dependencies = (
+				B2C3117A30D57FC900B5DF8D /* PBXTargetDependency */,
 			);
 			name = "video-call-kit-helper";
 			packageProductDependencies = (
 				B268E5382E95405300C97B6E /* VoximplantCalls */,
 				B268E53A2E95405300C97B6E /* VoximplantCore */,
+				B4E7C0022F8C2001005722E9 /* VoximplantVideoEffects */,
 				B2AD063E30CD83B200C52FAE /* CommonUI */,
 				B3E1A0232F8A1001005722E9 /* CallKitShared */,
 			);
@@ -219,6 +225,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B2C3117A30D57FC900B5DF8D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			productRef = B2C3117930D57FC900B5DF8D /* SwiftLintBuildToolPlugin */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		B1C1C3752E902C8000147E3E /* Debug */ = {
@@ -472,7 +485,7 @@
 			repositoryURL = "https://github.com/voximplant/ios-sdk-releases";
 			requirement = {
 				kind = upToNextMinorVersion;
-				minimumVersion = 3.5.0;
+				minimumVersion = 3.6.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -492,10 +505,20 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = CommonUI;
 		};
+		B2C3117930D57FC900B5DF8D /* SwiftLintBuildToolPlugin */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B14B95992F76CCD6005722E8 /* XCRemoteSwiftPackageReference "SwiftLintPlugins" */;
+			productName = "plugin:SwiftLintBuildToolPlugin";
+		};
 		B3E1A0232F8A1001005722E9 /* CallKitShared */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = B3E1A0252F8A1001005722E9 /* XCLocalSwiftPackageReference "../CallKitShared" */;
 			productName = CallKitShared;
+		};
+		B4E7C0022F8C2001005722E9 /* VoximplantVideoEffects */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B268E5372E95405300C97B6E /* XCRemoteSwiftPackageReference "ios-sdk-releases" */;
+			productName = VoximplantVideoEffects;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

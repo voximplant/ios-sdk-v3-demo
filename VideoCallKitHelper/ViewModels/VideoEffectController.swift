@@ -39,8 +39,8 @@ enum VideoEffectError: Error, CustomStringConvertible {
 final class VideoEffectController {
     private var processor: Any?
 
+    @available(iOS 18, *)
     func apply(_ effect: VideoEffect, to stream: VILocalVideoStream?) throws {
-        guard #available(iOS 18, *) else { return }
         switch effect {
         case .off:
             currentProcessor()?.disableAllEffects()
@@ -57,8 +57,8 @@ final class VideoEffectController {
         }
     }
 
+    @available(iOS 18, *)
     func reset() {
-        guard #available(iOS 18, *) else { return }
         currentProcessor()?.disableAllEffects()
         processor = nil
     }

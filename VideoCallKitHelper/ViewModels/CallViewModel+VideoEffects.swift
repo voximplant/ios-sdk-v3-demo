@@ -11,10 +11,11 @@ extension CallViewModel {
         }
         assignLocalVideoStream(stream)
         guard let stream else { return }
+        guard #available(iOS 18, *) else { return }
         do {
             try videoEffectController.apply(selectedVideoEffect, to: stream)
         } catch {
-            showError(.videoEffectFailed((error as? CustomStringConvertible)?.description))
+            showError(.videoEffectFailed(String(describing: error)))
             revertVideoEffect(to: .off)
             videoEffectController.reset()
         }
@@ -22,13 +23,20 @@ extension CallViewModel {
 
     func applyVideoEffectChange(from previous: VideoEffect) {
         guard !isRestoringVideoEffect, selectedVideoEffect != previous else { return }
+        guard #available(iOS 18, *) else { return }
         do {
             try videoEffectController.apply(selectedVideoEffect, to: localVideoStream)
         } catch {
-            showError(.videoEffectFailed((error as? CustomStringConvertible)?.description))
+            showError(.videoEffectFailed(String(describing: error)))
             revertVideoEffect(to: previous)
             try? videoEffectController.apply(previous, to: localVideoStream)
         }
+    }
+
+    func clearVideoEffect() {
+        revertVideoEffect(to: .off)
+        guard #available(iOS 18, *) else { return }
+        videoEffectController.reset()
     }
 
     func revertVideoEffect(to effect: VideoEffect) {

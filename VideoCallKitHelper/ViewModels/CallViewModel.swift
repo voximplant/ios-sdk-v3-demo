@@ -16,12 +16,14 @@ final class CallViewModel: NSObject, ObservableObject {
     @Published var isInCall = false
     @Published var isReconnecting = false
     @Published var callError: CallError?
-    @Published private(set) var data = CallData()
-    @Published private(set) var localVideoStream: VILocalVideoStream?
-    @Published private(set) var remoteVideoStream: VIRemoteVideoStream?
     @Published var selectedVideoEffect = VideoEffect.off {
         didSet { applyVideoEffectChange(from: oldValue) }
     }
+    @Published private(set) var data = CallData()
+    @Published private(set) var localVideoStream: VILocalVideoStream?
+    @Published private(set) var remoteVideoStream: VIRemoteVideoStream?
+    var isRestoringVideoEffect = false
+    let videoEffectController = VideoEffectController()
 
     private var currentCall: CallWrapper? {
         willSet {
@@ -41,8 +43,6 @@ final class CallViewModel: NSObject, ObservableObject {
     private let callController = CXCallController()
     private var pendingEndCallActions: [UUID] = []
     private var isChangingVideo = false
-    var isRestoringVideoEffect = false
-    let videoEffectController = VideoEffectController()
     private let provider: CXProvider = {
         let providerConfiguration = CXProviderConfiguration()
         providerConfiguration.maximumCallsPerCallGroup = 1
@@ -159,6 +159,16 @@ final class CallViewModel: NSObject, ObservableObject {
                     self.callError = .changeVideoFailed(message)
                 }
             }
+        }
+    }
+
+    func assignLocalVideoStream(_ stream: VILocalVideoStream?) {
+        localVideoStream = stream
+    }
+
+    func showError(_ callError: CallError) {
+        DispatchQueue.main.async {
+            self.callError = callError
         }
     }
 }
@@ -512,16 +522,6 @@ extension CallViewModel {
         }
     }
 
-    func assignLocalVideoStream(_ stream: VILocalVideoStream?) {
-        localVideoStream = stream
-    }
-
-    func showError(_ callError: CallError) {
-        DispatchQueue.main.async {
-            self.callError = callError
-        }
-    }
-
     private func commitPendingTransactions() {
         for transaction in provider.pendingTransactions {
             for action in transaction.actions {
@@ -589,8 +589,7 @@ extension CallViewModel {
         DispatchQueue.main.async {
             self.isChangingVideo = false
             self.replaceLocalVideoStream(nil)
-            self.revertVideoEffect(to: .off)
-            self.videoEffectController.reset()
+            self.clearVideoEffect()
             self.remoteVideoStream = nil
             self.isInCall = false
             self.isReconnecting = false

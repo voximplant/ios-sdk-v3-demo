@@ -4,7 +4,6 @@
 
 import CommonUI
 import SwiftUI
-import UIKit
 import VoximplantCalls
 
 struct ActiveCallView: View {
@@ -24,6 +23,10 @@ struct ActiveCallView: View {
         static let cardRadius: CGFloat = 28
         static let avatarIconSize: CGFloat = 56
         static let cardButtonSize: CGFloat = 48
+    }
+
+    private var showsVideo: Bool {
+        callViewModel.localVideoStream != nil || callViewModel.remoteVideoStream != nil
     }
 
     var body: some View {
@@ -61,10 +64,6 @@ struct ActiveCallView: View {
         }
     }
 
-    private var showsVideo: Bool {
-        callViewModel.localVideoStream != nil || callViewModel.remoteVideoStream != nil
-    }
-
     @ViewBuilder
     private var fullScreenVideo: some View {
         if let remoteVideoStream = callViewModel.remoteVideoStream {
@@ -82,12 +81,9 @@ struct ActiveCallView: View {
             VIVideoRendererView(videoStream: localVideoStream, resizeMode: .fill)
                 .frame(width: Constants.localPreviewWidth, height: Constants.localPreviewHeight)
                 .clipShape(RoundedRectangle(cornerRadius: Constants.localPreviewRadius))
-                .overlay(
-                    RoundedRectangle(cornerRadius: Constants.localPreviewRadius)
-                        .stroke(Color.white.opacity(0.9), lineWidth: 2)
-                )
+                .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.horizontal, Constants.padding)
+                .padding(.trailing, Constants.cardInset)
         }
     }
 
@@ -171,13 +167,7 @@ struct ActiveCallView: View {
     }
 
     private var participantAvatar: some View {
-        Image(uiImage: UIImage(systemName: "person.circle.fill") ?? UIImage())
-            .resizable()
-            .scaledToFit()
-            .foregroundStyle(Color.gray100)
-            .frame(width: Constants.avatarIconSize, height: Constants.avatarIconSize)
-            .background(Color.white.opacity(0.16))
-            .clipShape(Circle())
+        AvatarPlaceholder(size: Constants.avatarIconSize)
     }
 
     private var participantName: String {

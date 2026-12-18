@@ -204,16 +204,13 @@ extension CallViewModel: VICallDelegate {
     }
 
     func call(_ call: VICall, didAddRemoteVideoStream videoStream: VIRemoteVideoStream) {
-        guard currentCall?.call == call else { return }
         DispatchQueue.main.async {
             self.remoteVideoStream = videoStream
         }
     }
 
     func call(_ call: VICall, didRemoveRemoteVideoStream videoStream: VIRemoteVideoStream) {
-        guard currentCall?.call == call else { return }
         DispatchQueue.main.async {
-            guard self.remoteVideoStream?.id == videoStream.id else { return }
             self.remoteVideoStream = nil
         }
     }

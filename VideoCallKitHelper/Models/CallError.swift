@@ -8,6 +8,7 @@ enum CallError: Error, CustomStringConvertible, Equatable {
     case answeredElsewhere
     case connectionLost
     case reportIncomingCallFailed
+    case changeVideoFailed(String? = nil)
 
     var description: String {
         switch self {
@@ -21,6 +22,8 @@ enum CallError: Error, CustomStringConvertible, Equatable {
             "The call was lost due to a network issue."
         case .reportIncomingCallFailed:
             "Failed to report the incoming call."
+        case .changeVideoFailed(let message):
+            "Failed to change the video." + (message.map { " \($0)" } ?? "")
         }
     }
 }

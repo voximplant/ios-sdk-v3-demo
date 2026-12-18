@@ -9,6 +9,7 @@ import VoximplantCalls
 struct ActiveCallView: View {
     @EnvironmentObject private var callViewModel: CallViewModel
     @StateObject private var audioDevicesViewModel = AudioDevicesViewModel()
+    @State private var localPreviewFrame: CGRect = .zero
 
     private enum Constants {
         static let padding: CGFloat = 32
@@ -23,10 +24,52 @@ struct ActiveCallView: View {
         static let cardRadius: CGFloat = 28
         static let avatarIconSize: CGFloat = 56
         static let cardButtonSize: CGFloat = 48
+        static let cameraSwitchButtonSize: CGFloat = 28
+        static let cameraSwitchFullscreenScale: CGFloat = 1.3
     }
 
     private var showsVideo: Bool {
         callViewModel.localVideoStream != nil || callViewModel.remoteVideoStream != nil
+    }
+
+    private var showsCallControls: Bool {
+        switch callViewModel.data.state {
+        case .callConnecting, .callConnected:
+            true
+        case .incomingCall, .noCall:
+            false
+        }
+    }
+
+    private var localIsFullScreen: Bool {
+        callViewModel.localVideoStream != nil && callViewModel.remoteVideoStream == nil
+    }
+
+    private var showsPreviewSlot: Bool {
+        callViewModel.localVideoStream != nil && callViewModel.remoteVideoStream != nil && showsCallControls
+    }
+
+    private var showsCameraAnchor: Bool {
+        localIsFullScreen && showsCallControls
+    }
+
+    private var cameraButtonCenter: CGPoint {
+        let inset: CGFloat = 8
+        return CGPoint(
+            x: localPreviewFrame.maxX - inset - Constants.cameraSwitchButtonSize / 2,
+            y: localPreviewFrame.maxY - inset - Constants.cameraSwitchButtonSize / 2
+        )
+    }
+
+    private var participantName: String {
+        switch callViewModel.data.state {
+        case .callConnected(let displayName), .incomingCall(let displayName):
+            displayName
+        case .callConnecting:
+            "Connecting..."
+        case .noCall:
+            ""
+        }
     }
 
     var body: some View {
@@ -35,25 +78,33 @@ struct ActiveCallView: View {
             fullScreenVideo
 
             VStack(spacing: Constants.spacing) {
-                if showsVideo {
-                    LoadingToastView(text: "Reconnecting...", isPresented: $callViewModel.isReconnecting)
-                } else {
+                if !showsVideo {
                     callStatus
                         .padding(.horizontal, Constants.padding)
+                } else {
+                    LoadingToastView(text: "Reconnecting...", isPresented: $callViewModel.isReconnecting)
                 }
                 Spacer()
-                if showsVideo {
+                if showsCallControls {
                     VStack(spacing: Constants.spacing / 2) {
-                        if callViewModel.remoteVideoStream != nil {
+                        if showsPreviewSlot {
                             localPreview
+                        } else if showsCameraAnchor {
+                            Color.clear
+                                .frame(width: Constants.localPreviewWidth, height: Constants.localPreviewHeight)
+                                .onGeometryChange(for: CGRect.self) { proxy in
+                                    proxy.frame(in: .named("callScreen"))
+                                } action: { frame in
+                                    localPreviewFrame = frame
+                                }
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .padding(.trailing, Constants.cardInset)
+                                .allowsHitTesting(false)
                         }
                         remoteVideoControls
                             .padding(.horizontal, Constants.cardInset)
                     }
-                } else {
-                    CallSettingsView()
-                        .environmentObject(audioDevicesViewModel)
-                        .padding(.horizontal, Constants.padding)
+                } else if case .incomingCall = callViewModel.data.state {
                     CallAcceptView()
                         .padding(.horizontal, Constants.padding)
                 }
@@ -61,6 +112,29 @@ struct ActiveCallView: View {
             .padding(.top, Constants.topPadding)
             .padding(.bottom, Constants.padding)
             .toast(error: $audioDevicesViewModel.error)
+
+            if localIsFullScreen, localPreviewFrame.width > 1 {
+                cameraSwitchButton
+                    .scaleEffect(Constants.cameraSwitchFullscreenScale)
+                    .position(cameraButtonCenter)
+            }
+        }
+        .coordinateSpace(name: "callScreen")
+    }
+
+    @ViewBuilder
+    private var localPreview: some View {
+        if let localVideoStream = callViewModel.localVideoStream {
+            VIVideoRendererView(videoStream: localVideoStream, resizeMode: .fill)
+                .frame(width: Constants.localPreviewWidth, height: Constants.localPreviewHeight)
+                .clipShape(RoundedRectangle(cornerRadius: Constants.localPreviewRadius))
+                .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
+                .overlay(alignment: .bottomTrailing) {
+                    cameraSwitchButton
+                        .padding(8)
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, Constants.cardInset)
         }
     }
 
@@ -72,18 +146,6 @@ struct ActiveCallView: View {
         } else if let localVideoStream = callViewModel.localVideoStream {
             VIVideoRendererView(videoStream: localVideoStream, resizeMode: .fill)
                 .ignoresSafeArea()
-        }
-    }
-
-    @ViewBuilder
-    private var localPreview: some View {
-        if let localVideoStream = callViewModel.localVideoStream {
-            VIVideoRendererView(videoStream: localVideoStream, resizeMode: .fill)
-                .frame(width: Constants.localPreviewWidth, height: Constants.localPreviewHeight)
-                .clipShape(RoundedRectangle(cornerRadius: Constants.localPreviewRadius))
-                .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, Constants.cardInset)
         }
     }
 
@@ -102,14 +164,9 @@ struct ActiveCallView: View {
                         .foregroundStyle(Constants.secondaryTextColor)
                 }
             case .callConnected(let displayName):
-                VStack {
-                    Text(displayName)
-                        .font(FontSet.largeTitle)
-                        .foregroundStyle(Color.gray100)
-                    Text(formatDuration(callViewModel.data.duration))
-                        .font(FontSet.bodyLarge)
-                        .foregroundStyle(Constants.secondaryTextColor)
-                }
+                Text(displayName)
+                    .font(FontSet.largeTitle)
+                    .foregroundStyle(Color.gray100)
             case .callConnecting:
                 Text("Connecting...")
                     .font(FontSet.largeTitle)
@@ -151,6 +208,7 @@ struct ActiveCallView: View {
 
             HStack(spacing: 28) {
                 muteButton
+                videoButton
                 audioRouteButton
             }
             .frame(maxWidth: .infinity)
@@ -166,17 +224,6 @@ struct ActiveCallView: View {
         }
     }
 
-    private var participantName: String {
-        switch callViewModel.data.state {
-        case .callConnected(let displayName), .incomingCall(let displayName):
-            displayName
-        case .callConnecting:
-            "Connecting..."
-        case .noCall:
-            ""
-        }
-    }
-
     private var muteButton: some View {
         Button {
             callViewModel.toggleMute()
@@ -186,6 +233,33 @@ struct ActiveCallView: View {
                 .foregroundStyle(callViewModel.data.isMuted ? .black : .white)
                 .frame(width: Constants.cardButtonSize, height: Constants.cardButtonSize)
                 .background(callViewModel.data.isMuted ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.black.opacity(0.35)))
+                .clipShape(Circle())
+        }
+    }
+
+    private var cameraSwitchButton: some View {
+        Button {
+            callViewModel.switchCamera()
+        } label: {
+            Image(systemName: "arrow.trianglehead.2.clockwise.rotate.90")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: Constants.cameraSwitchButtonSize, height: Constants.cameraSwitchButtonSize)
+                .background(Color.black.opacity(0.45))
+                .clipShape(Circle())
+        }
+    }
+
+    private var videoButton: some View {
+        let isSendingVideo = callViewModel.localVideoStream != nil
+        return Button {
+            callViewModel.toggleVideo()
+        } label: {
+            Image(systemName: isSendingVideo ? "video.fill" : "video.slash.fill")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(isSendingVideo ? Color.white : Color.black)
+                .frame(width: Constants.cardButtonSize, height: Constants.cardButtonSize)
+                .background(isSendingVideo ? AnyShapeStyle(Color.black.opacity(0.35)) : AnyShapeStyle(Color.white))
                 .clipShape(Circle())
         }
     }
@@ -232,108 +306,35 @@ struct CallAcceptView: View {
 
     var body: some View {
         HStack(spacing: .zero) {
-            switch callViewModel.data.state {
-            case .incomingCall:
-                Button {
-                    callViewModel.endCall()
-                } label: {
-                    Image(systemName: "phone.down.fill")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: Constants.buttonSize, height: Constants.buttonSize)
-                        .foregroundStyle(Color.gray100)
-                        .padding()
-                        .background(Color.red)
-                        .clipShape(Circle())
-                }
+            Button {
+                callViewModel.endCall()
+            } label: {
+                Image(systemName: "phone.down.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: Constants.buttonSize, height: Constants.buttonSize)
+                    .foregroundStyle(Color.gray100)
+                    .padding()
+                    .background(Color.red)
+                    .clipShape(Circle())
+            }
 
-                Spacer()
+            Spacer()
 
-                Button {
-                    callViewModel.answerCall()
-                } label: {
-                    Image(systemName: "phone.fill")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: Constants.buttonSize, height: Constants.buttonSize)
-                        .foregroundStyle(Color.gray100)
-                        .padding()
-                        .background(Color.green)
-                        .clipShape(Circle())
-                }
-            default:
-                Button {
-                    callViewModel.endCall()
-                } label: {
-                    Image(systemName: "phone.down.fill")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: Constants.buttonSize, height: Constants.buttonSize)
-                        .foregroundStyle(.white)
-                        .padding()
-                        .background(Color.red)
-                        .clipShape(Circle())
-                }
+            Button {
+                callViewModel.answerCall()
+            } label: {
+                Image(systemName: "phone.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: Constants.buttonSize, height: Constants.buttonSize)
+                    .foregroundStyle(Color.gray100)
+                    .padding()
+                    .background(Color.green)
+                    .clipShape(Circle())
             }
         }
         .background(Color.clear)
-    }
-}
-
-struct CallSettingsView: View {
-    @EnvironmentObject private var callViewModel: CallViewModel
-    @EnvironmentObject private var audioDevicesViewModel: AudioDevicesViewModel
-
-    private enum Constants {
-        static let buttonSize: CGFloat = 40
-        static let buttonBackroundColor: Color = .black.opacity(0.4)
-    }
-
-    var body: some View {
-        switch callViewModel.data.state {
-        case .incomingCall, .noCall:
-            EmptyView()
-        case .callConnected, .callConnecting:
-            HStack(spacing: .zero) {
-                Button {
-                    callViewModel.toggleMute()
-                } label: {
-                    Image(systemName: callViewModel.data.isMuted ? "mic.slash.fill" : "mic.fill")
-                        .resizable()
-                        .transaction { $0.animation = nil }
-                        .scaledToFit()
-                        .frame(width: Constants.buttonSize, height: Constants.buttonSize)
-                        .foregroundStyle(callViewModel.data.isMuted ? .black : .white)
-                        .padding()
-                        .background(callViewModel.data.isMuted ? .clear : Constants.buttonBackroundColor)
-                        .background(callViewModel.data.isMuted ? AnyShapeStyle(Color.white) : AnyShapeStyle(.ultraThinMaterial))
-                        .clipShape(Circle())
-                }
-
-                Spacer()
-
-                Menu {
-                    Picker("Select device", selection: $audioDevicesViewModel.selectedAudioDevice) {
-                        ForEach(audioDevicesViewModel.audioDevices) { device in
-                            Text(device.name)
-                                .tag(device)
-                        }
-                    }
-                } label: {
-                    Image(systemName: "speaker.wave.2.fill")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: Constants.buttonSize, height: Constants.buttonSize)
-                        .foregroundStyle(.white)
-                        .padding()
-                        .background(Constants.buttonBackroundColor)
-                        .background(.ultraThinMaterial)
-                        .clipShape(Circle())
-                }
-            }
-            .padding(.horizontal)
-            .background(Color.clear)
-        }
     }
 }
 

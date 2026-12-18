@@ -37,6 +37,7 @@ final class CallViewModel: NSObject, ObservableObject {
     private let audioManager = VIAudioManager.shared
     private let callController = CXCallController()
     private var pendingEndCallActions: [UUID] = []
+    private var isChangingVideo = false
     private let provider: CXProvider = {
         let providerConfiguration = CXProviderConfiguration()
         providerConfiguration.maximumCallsPerCallGroup = 1
@@ -91,6 +92,69 @@ final class CallViewModel: NSObject, ObservableObject {
         let newMuteValue = !data.isMuted
         let action = CXSetMutedCallAction(call: uuid, muted: newMuteValue)
         callController.requestTransaction(with: [action]) { _ in }
+    }
+
+    func toggleVideo() {
+        guard !isChangingVideo, let call = currentCall?.call else { return }
+        if localVideoStream != nil {
+            isChangingVideo = true
+            call.stopSendingVideo { [weak self] error in
+                let message = error?.description
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.isChangingVideo = false
+                    guard self.currentCall != nil else { return }
+                    if let message {
+                        self.callError = .changeVideoFailed(message)
+                        return
+                    }
+                    self.localVideoStream = nil
+                }
+            }
+        } else {
+            guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
+                showError(.changeVideoFailed())
+                return
+            }
+            guard let stream = VILocalVideoStream(videoSource: cameraSource) else {
+                showError(.changeVideoFailed())
+                return
+            }
+            isChangingVideo = true
+            call.startSendingVideo(with: stream) { [weak self] error in
+                let message = error?.description
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.isChangingVideo = false
+                    guard self.currentCall != nil else { return }
+                    if let message {
+                        self.callError = .changeVideoFailed(message)
+                        return
+                    }
+                    self.localVideoStream = stream
+                }
+            }
+        }
+    }
+
+    func switchCamera() {
+        guard !isChangingVideo else { return }
+        let targetType: VICameraDeviceType = cameraSource.currentDevice?.type == .backCamera ? .frontCamera : .backCamera
+        guard let device = cameraSource.devices.first(where: { $0.type == targetType }) else {
+            showError(.changeVideoFailed())
+            return
+        }
+        isChangingVideo = true
+        cameraSource.selectCameraDevice(device) { [weak self] error in
+            let message = error?.description
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isChangingVideo = false
+                if let message {
+                    self.callError = .changeVideoFailed(message)
+                }
+            }
+        }
     }
 }
 
@@ -514,6 +578,7 @@ extension CallViewModel {
     private func callClear() {
         currentCall = nil
         DispatchQueue.main.async {
+            self.isChangingVideo = false
             self.localVideoStream = nil
             self.remoteVideoStream = nil
             self.isInCall = false

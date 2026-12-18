@@ -16,9 +16,14 @@ final class CallViewModel: NSObject, ObservableObject {
     @Published var isInCall = false
     @Published var isReconnecting = false
     @Published var callError: CallError?
+    @Published var selectedVideoEffect = VideoEffect.off {
+        didSet { applyVideoEffectChange(from: oldValue) }
+    }
     @Published private(set) var data = CallData()
     @Published private(set) var localVideoStream: VILocalVideoStream?
     @Published private(set) var remoteVideoStream: VIRemoteVideoStream?
+    var isRestoringVideoEffect = false
+    let videoEffectController = VideoEffectController()
 
     private var currentCall: CallWrapper? {
         willSet {
@@ -108,7 +113,7 @@ final class CallViewModel: NSObject, ObservableObject {
                         self.callError = .changeVideoFailed(message)
                         return
                     }
-                    self.localVideoStream = nil
+                    self.replaceLocalVideoStream(nil)
                 }
             }
         } else {
@@ -131,7 +136,7 @@ final class CallViewModel: NSObject, ObservableObject {
                         self.callError = .changeVideoFailed(message)
                         return
                     }
-                    self.localVideoStream = stream
+                    self.replaceLocalVideoStream(stream)
                 }
             }
         }
@@ -154,6 +159,16 @@ final class CallViewModel: NSObject, ObservableObject {
                     self.callError = .changeVideoFailed(message)
                 }
             }
+        }
+    }
+
+    func assignLocalVideoStream(_ stream: VILocalVideoStream?) {
+        localVideoStream = stream
+    }
+
+    func showError(_ callError: CallError) {
+        DispatchQueue.main.async {
+            self.callError = callError
         }
     }
 }
@@ -503,13 +518,7 @@ extension CallViewModel {
 
     private func publishLocalVideoStream(_ stream: VILocalVideoStream?) {
         DispatchQueue.main.async {
-            self.localVideoStream = stream
-        }
-    }
-
-    private func showError(_ callError: CallError) {
-        DispatchQueue.main.async {
-            self.callError = callError
+            self.replaceLocalVideoStream(stream)
         }
     }
 
@@ -579,7 +588,8 @@ extension CallViewModel {
         currentCall = nil
         DispatchQueue.main.async {
             self.isChangingVideo = false
-            self.localVideoStream = nil
+            self.replaceLocalVideoStream(nil)
+            self.clearVideoEffect()
             self.remoteVideoStream = nil
             self.isInCall = false
             self.isReconnecting = false

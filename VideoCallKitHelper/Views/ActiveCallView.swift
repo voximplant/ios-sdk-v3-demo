@@ -98,7 +98,7 @@ struct ActiveCallView: View {
                                     localPreviewFrame = frame
                                 }
                                 .frame(maxWidth: .infinity, alignment: .trailing)
-                                .padding(.horizontal, Constants.padding)
+                                .padding(.trailing, Constants.cardInset)
                                 .allowsHitTesting(false)
                         }
                         remoteVideoControls
@@ -128,16 +128,13 @@ struct ActiveCallView: View {
             VIVideoRendererView(videoStream: localVideoStream, resizeMode: .fill)
                 .frame(width: Constants.localPreviewWidth, height: Constants.localPreviewHeight)
                 .clipShape(RoundedRectangle(cornerRadius: Constants.localPreviewRadius))
-                .overlay(
-                    RoundedRectangle(cornerRadius: Constants.localPreviewRadius)
-                        .stroke(Color.white.opacity(0.9), lineWidth: 2)
-                )
+                .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
                 .overlay(alignment: .bottomTrailing) {
                     cameraSwitchButton
                         .padding(8)
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.horizontal, Constants.padding)
+                .padding(.trailing, Constants.cardInset)
         }
     }
 
@@ -185,7 +182,7 @@ struct ActiveCallView: View {
     private var remoteVideoControls: some View {
         VStack(spacing: 20) {
             HStack(spacing: 12) {
-                participantAvatar
+                AvatarPlaceholder(size: Constants.avatarIconSize)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(participantName)
                         .font(.system(size: 22, weight: .bold))
@@ -225,16 +222,6 @@ struct ActiveCallView: View {
                         .fill(Color.black.opacity(0.45))
                 )
         }
-    }
-
-    private var participantAvatar: some View {
-        Image(uiImage: UIImage(systemName: "person.circle.fill") ?? UIImage())
-            .resizable()
-            .scaledToFit()
-            .foregroundStyle(Color.gray100)
-            .frame(width: Constants.avatarIconSize, height: Constants.avatarIconSize)
-            .background(Color.white.opacity(0.16))
-            .clipShape(Circle())
     }
 
     private var muteButton: some View {

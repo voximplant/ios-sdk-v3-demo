@@ -45,7 +45,7 @@ struct ActiveCallView: View {
                 if showsCallControls {
                     VStack(spacing: Constants.spacing / 2) {
                         if showsPreviewSlot {
-                            localPreviewAnchor
+                            localPreview
                         }
                         remoteVideoControls
                             .padding(.horizontal, Constants.cardInset)
@@ -72,10 +72,9 @@ struct ActiveCallView: View {
             .padding(.bottom, Constants.padding)
             .toast(error: $audioDevicesViewModel.error)
 
-            if callViewModel.localVideoStream != nil, localPreviewFrame.width > 1 {
+            if localIsFullScreen, localPreviewFrame.width > 1 {
                 cameraSwitchButton
-                    .scaleEffect(localIsFullScreen ? Constants.cameraSwitchFullscreenScale : 1)
-                    .animation(nil, value: localIsFullScreen)
+                    .scaleEffect(Constants.cameraSwitchFullscreenScale)
                     .position(cameraButtonCenter)
             }
         }
@@ -110,20 +109,23 @@ struct ActiveCallView: View {
         return CGRect(x: maxX - width, y: maxY - height, width: width, height: height)
     }
 
-    private var localPreviewAnchor: some View {
-        Color.clear
-            .frame(width: Constants.localPreviewWidth, height: Constants.localPreviewHeight)
-            .background {
-                GeometryReader { geo in
-                    Color.clear.preference(
-                        key: LocalPreviewFrameKey.self,
-                        value: geo.frame(in: .named("callScreen"))
-                    )
+    @ViewBuilder
+    private var localPreview: some View {
+        if let localVideoStream = callViewModel.localVideoStream {
+            VIVideoRendererView(videoStream: localVideoStream, resizeMode: .fill)
+                .frame(width: Constants.localPreviewWidth, height: Constants.localPreviewHeight)
+                .clipShape(RoundedRectangle(cornerRadius: Constants.localPreviewRadius))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Constants.localPreviewRadius)
+                        .stroke(Color.white.opacity(0.9), lineWidth: 2)
+                )
+                .overlay(alignment: .bottomTrailing) {
+                    cameraSwitchButton
+                        .padding(8)
                 }
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.horizontal, Constants.padding)
-            .allowsHitTesting(false)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.horizontal, Constants.padding)
+        }
     }
 
     private var showsCallControls: Bool {
@@ -142,19 +144,9 @@ struct ActiveCallView: View {
                     VIVideoRendererView(videoStream: remoteStream, resizeMode: .fill)
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         .allowsHitTesting(false)
-                }
-                if let localStream = callViewModel.localVideoStream,
-                   localIsFullScreen || localPreviewFrame.width > 1 {
-                    let size = localVideoSize(in: proxy)
-                    let origin = localVideoOrigin(in: proxy, size: size)
+                } else if let localStream = callViewModel.localVideoStream {
                     VIVideoRendererView(videoStream: localStream, resizeMode: .fill)
-                        .frame(width: size.width, height: size.height)
-                        .clipShape(RoundedRectangle(cornerRadius: localCornerRadius))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: localCornerRadius)
-                                .stroke(Color.white.opacity(localIsFullScreen ? 0 : 0.9), lineWidth: 2)
-                        )
-                        .position(x: origin.x + size.width / 2, y: origin.y + size.height / 2)
+                        .frame(width: proxy.size.width, height: proxy.size.height)
                         .allowsHitTesting(false)
                 }
             }
@@ -167,28 +159,6 @@ struct ActiveCallView: View {
         return CGPoint(
             x: localPreviewFrame.maxX - inset - Constants.cameraSwitchButtonSize / 2,
             y: localPreviewFrame.maxY - inset - Constants.cameraSwitchButtonSize / 2
-        )
-    }
-
-    private var localCornerRadius: CGFloat {
-        localIsFullScreen ? 0 : Constants.localPreviewRadius
-    }
-
-    private func localVideoSize(in proxy: GeometryProxy) -> CGSize {
-        if localIsFullScreen {
-            return proxy.size
-        }
-        return localPreviewFrame.size
-    }
-
-    private func localVideoOrigin(in proxy: GeometryProxy, size: CGSize) -> CGPoint {
-        if localIsFullScreen {
-            return .zero
-        }
-        let readerFrame = proxy.frame(in: .named("callScreen"))
-        return CGPoint(
-            x: localPreviewFrame.minX - readerFrame.minX,
-            y: localPreviewFrame.minY - readerFrame.minY
         )
     }
 

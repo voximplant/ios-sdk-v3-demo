@@ -39,7 +39,6 @@ final class CallViewModel: NSObject, ObservableObject {
     private var pendingEndCallActions: [UUID] = []
     private var locallyDeclinedCallUUID: UUID?
     private var isChangingVideo = false
-    private var isSwitchingCamera = false
     private let provider: CXProvider = {
         let providerConfiguration = CXProviderConfiguration()
         providerConfiguration.maximumCallsPerCallGroup = 1
@@ -155,18 +154,18 @@ final class CallViewModel: NSObject, ObservableObject {
     }
 
     func switchCamera() {
-        guard !isSwitchingCamera else { return }
+        guard !isChangingVideo else { return }
         let targetType: VICameraDeviceType = cameraSource.currentDevice?.type == .backCamera ? .frontCamera : .backCamera
         guard let device = cameraSource.devices.first(where: { $0.type == targetType }) else {
             showError(.changeVideoFailed())
             return
         }
-        isSwitchingCamera = true
+        isChangingVideo = true
         cameraSource.selectCameraDevice(device) { [weak self] error in
             let message = error?.description
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.isSwitchingCamera = false
+                self.isChangingVideo = false
                 if let message {
                     self.callError = .changeVideoFailed(message)
                 }
@@ -625,7 +624,6 @@ extension CallViewModel {
         currentCall = nil
         DispatchQueue.main.async {
             self.isChangingVideo = false
-            self.isSwitchingCamera = false
             self.localVideoStream = nil
             self.remoteVideoStream = nil
             self.isInCall = false

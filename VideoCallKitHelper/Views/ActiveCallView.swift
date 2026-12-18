@@ -125,7 +125,7 @@ struct ActiveCallView: View {
     private var remoteVideoControls: some View {
         VStack(spacing: 20) {
             HStack(spacing: 12) {
-                participantAvatar
+                AvatarPlaceholder(size: Constants.avatarIconSize)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(participantName)
                         .font(.system(size: 22, weight: .bold))
@@ -164,10 +164,6 @@ struct ActiveCallView: View {
                         .fill(Color.black.opacity(0.45))
                 )
         }
-    }
-
-    private var participantAvatar: some View {
-        AvatarPlaceholder(size: Constants.avatarIconSize)
     }
 
     private var participantName: String {

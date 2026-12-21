@@ -224,9 +224,13 @@ extension CallViewModel: VICallDelegate {
 extension CallViewModel: PushCallNotifierDelegate {
     func pushCallNotifier(
         _ notifier: PushCallNotifier,
-        didReceiveIncomingPush push: VoximplantPush,
+        didReceiveIncomingPush payload: [AnyHashable: Any],
         with completion: @escaping () -> Void
     ) {
+        guard let callUuid = PushService.shared.handlePushNotification(pushPayload: payload),
+              let push = VoximplantPush(from: payload, callUuid: callUuid) else {
+            return
+        }
         guard currentCall == nil else {
             if currentCall?.uuid == push.callUuid {
                 print("already managing call \(push.callUuid)")

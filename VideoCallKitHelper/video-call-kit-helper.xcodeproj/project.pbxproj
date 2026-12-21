@@ -14,6 +14,7 @@
 		B3E1A0132F8A1001005722E8 /* noisecollector-beam.aiff in Resources */ = {isa = PBXBuildFile; fileRef = B3E1A0122F8A1001005722E8 /* noisecollector-beam.aiff */; };
 		B3E1A0222F8A1001005722E9 /* CallKitShared in Frameworks */ = {isa = PBXBuildFile; productRef = B3E1A0232F8A1001005722E9 /* CallKitShared */; };
 		B4E7C0012F8C2001005722E9 /* VoximplantVideoEffects in Frameworks */ = {isa = PBXBuildFile; productRef = B4E7C0022F8C2001005722E9 /* VoximplantVideoEffects */; settings = {ATTRIBUTES = (Weak, ); }; };
+		B5C7D0012F8C2001005722E9 /* VoximplantCallKitHelper in Frameworks */ = {isa = PBXBuildFile; productRef = B5C7D0022F8C2001005722E9 /* VoximplantCallKitHelper */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -107,6 +108,7 @@
 				B2A9FB382ECCD15500318510 /* VoximplantCore in Frameworks */,
 				B2A9FB372ECCD15500318510 /* VoximplantCalls in Frameworks */,
 				B4E7C0012F8C2001005722E9 /* VoximplantVideoEffects in Frameworks */,
+				B5C7D0012F8C2001005722E9 /* VoximplantCallKitHelper in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -157,6 +159,7 @@
 				B268E5382E95405300C97B6E /* VoximplantCalls */,
 				B268E53A2E95405300C97B6E /* VoximplantCore */,
 				B4E7C0022F8C2001005722E9 /* VoximplantVideoEffects */,
+				B5C7D0022F8C2001005722E9 /* VoximplantCallKitHelper */,
 				B2AD063E30CD83B200C52FAE /* CommonUI */,
 				B3E1A0232F8A1001005722E9 /* CallKitShared */,
 			);
@@ -519,6 +522,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = B268E5372E95405300C97B6E /* XCRemoteSwiftPackageReference "ios-sdk-releases" */;
 			productName = VoximplantVideoEffects;
+		};
+		B5C7D0022F8C2001005722E9 /* VoximplantCallKitHelper */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B268E5372E95405300C97B6E /* XCRemoteSwiftPackageReference "ios-sdk-releases" */;
+			productName = VoximplantCallKitHelper;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

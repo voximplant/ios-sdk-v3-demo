@@ -1,0 +1,20 @@
+name: Deploy Video Call Kit Helper
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy-testflight.yml
+    with:
+      project_dir: VideoCallKitHelper
+      xcodeproj: video-call-kit-helper.xcodeproj
+      scheme: video-call-kit-helper
+      bundle_id: com.voximplant.demos.v3.videocallkithelper
+    secrets:
+      CERTIFICATES_P12: ${{ secrets.CERTIFICATES_P12 }}
+      CERTIFICATES_PASSWORD: ${{ secrets.CERTIFICATES_PASSWORD }}
+      PROVISIONING_PROFILE: ${{ secrets.PROVISIONING_PROFILE_VIDEOCALLKITHELPER }}
+      APPSTORE_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+      APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+      APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}

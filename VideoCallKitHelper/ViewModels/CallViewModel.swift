@@ -8,6 +8,7 @@ import CallKitShared
 import Combine
 import CommonUI
 import SwiftUI
+import VoximplantCallKitHelper
 import VoximplantCalls
 import VoximplantCore
 
@@ -34,69 +35,75 @@ final class CallViewModel: NSObject, ObservableObject {
         }
     }
     private let callManager = VICallManager.shared
+    private let callKitHelper = VICallKitHelper.shared
     private let cameraSource = VICameraVideoSource.shared
     private let callSettings = VICallSettings(receiveVideo: true, callKitSupport: true)
     private var durationTimer: Timer?
     private let queue = DispatchQueue(label: "callkitserv")
     private let loginService = LoginService.shared
-    private let audioManager = VIAudioManager.shared
-    private let callController = CXCallController()
-    private var pendingEndCallActions: [UUID] = []
     private var isChangingVideo = false
-    private let provider: CXProvider = {
+    private var cancellables = Set<AnyCancellable>()
+
+    override init() {
+        super.init()
+        callManager.delegate = self
+        callKitHelper.delegate = self
+        VICore.delegateQueue = self.queue
         let providerConfiguration = CXProviderConfiguration()
         providerConfiguration.maximumCallsPerCallGroup = 1
         providerConfiguration.maximumCallGroups = 1
         providerConfiguration.supportedHandleTypes = [.generic]
         providerConfiguration.ringtoneSound = "noisecollector-beam.aiff"
         providerConfiguration.iconTemplateImageData = UIImage.callKitLogo?.pngData()
-        return CXProvider(configuration: providerConfiguration)
-    }()
-    private var clientIsLoggedIn = false
-    private var cancellables = Set<AnyCancellable>()
-
-    override init() {
-        super.init()
-        callManager.delegate = self
-        provider.setDelegate(self, queue: queue)
-        VICore.delegateQueue = self.queue
+        callKitHelper.configure(with: providerConfiguration)
         self.observeLoginState()
     }
 
     func makeCall() {
-        let handle = CXHandle(type: .generic, value: destination)
-        let action = CXStartCallAction(call: UUID(), handle: handle)
-        action.isVideo = true
-        callController.requestTransaction(with: [action]) { [weak self] error in
-            guard error != nil else { return }
-            self?.showError(.startCallFailed())
+        queue.async { [weak self] in
+            guard let self, self.currentCall == nil else { return }
+            self.applyVideoSettings {
+                guard let call = self.callManager.createCall(destination: self.destination, settings: self.callSettings) else {
+                    self.showError(.startCallFailed())
+                    return
+                }
+                self.currentCall = CallWrapper(uuid: call.callKitUUID ?? UUID(), call: call)
+                self.callKitHelper.startCall(call, userDisplayName: self.destination) { [weak self] error in
+                    guard let self else { return }
+                    if let error {
+                        call.hangup()
+                        self.showError(.startCallFailed(error.description))
+                        self.callClear()
+                        return
+                    }
+                    DispatchQueue.main.async {
+                        self.isInCall = true
+                        self.data.state = .callConnecting
+                    }
+                }
+            }
         }
     }
 
     func answerCall() {
-        guard let uuid = currentCall?.uuid else { return }
-        let action = CXAnswerCallAction(call: uuid)
-        callController.requestTransaction(with: [action]) { [weak self] error in
-            guard error != nil else { return }
-            self?.showError(.answerFailed)
-            self?.callClear()
+        guard let call = currentCall?.call else { return }
+        applyVideoSettings {
+            self.callKitHelper.answerCall(call, with: self.callSettings) { [weak self] error in
+                guard let self, error != nil else { return }
+                self.showError(.answerFailed)
+                self.callClear()
+            }
         }
     }
 
     func endCall() {
-        guard let uuid = currentCall?.uuid else { return }
-        let action = CXEndCallAction(call: uuid)
-        callController.requestTransaction(with: [action]) { [weak self] error in
-            guard error != nil else { return }
-            self?.callClear()
-        }
+        guard let call = currentCall?.call else { return }
+        endCurrentCall(call)
     }
 
     func toggleMute() {
-        guard let uuid = currentCall?.uuid else { return }
-        let newMuteValue = !data.isMuted
-        let action = CXSetMutedCallAction(call: uuid, muted: newMuteValue)
-        callController.requestTransaction(with: [action]) { _ in }
+        guard let call = currentCall?.call else { return }
+        callKitHelper.muteAudioForCall(call, muted: !data.isMuted) { _ in }
     }
 
     func toggleVideo() {
@@ -189,76 +196,40 @@ extension CallViewModel: VICallManagerDelegate {
             call.reject(with: .decline)
             return
         }
-        guard pendingEndCallActions.removeFirst(where: { $0 == incomingCallUuid }) == nil else {
-            call.reject(with: .decline)
-            return
-        }
 
         requestCameraAccess { _ in }
-        if let currentCall {
-            if currentCall.uuid == incomingCallUuid {
-                print("call from recent push")
-                currentCall.call = call
-                commitPendingTransactions()
-                DispatchQueue.main.async {
-                    self.data.state = .incomingCall(displayName)
-                    self.isInCall = true
-                }
-            } else {
-                print("another call has been reported, reject a new one")
-                call.reject(with: .decline)
-            }
-        } else {
-            print("no current call, created new one")
-            currentCall = CallWrapper(
-                uuid: incomingCallUuid,
-                call: call,
-                withPushCompletion: nil
-            )
-            provider.reportIncomingCall(
-                with: incomingCallUuid,
-                from: user,
-                displayName: displayName,
-                hasVideo: true
-            ) { [weak self] result in
-                switch result {
-                case .success:
-                    self?.commitPendingTransactions()
-                    DispatchQueue.main.async {
-                        self?.data.state = .incomingCall(displayName)
-                        self?.isInCall = true
-                    }
-                case .failure:
+        currentCall = CallWrapper(uuid: incomingCallUuid, call: call)
+        callKitHelper.reportNewIncomingCall(call, hasVideo: true) { [weak self] error in
+            guard let self else { return }
+            if let error {
+                if error.type != .callAlreadyEnded {
                     call.reject(with: .decline)
-                    self?.showError(.reportIncomingCallFailed)
-                    self?.callClear()
+                    self.showError(.reportIncomingCallFailed)
                 }
+                self.callClear()
+                return
+            }
+            DispatchQueue.main.async {
+                self.data.state = .incomingCall(displayName)
+                self.isInCall = true
             }
         }
+    }
+
+    func callManager(_ callManager: VICallManager, pushDidExpire callKitUUID: UUID, reason: VIPushExpireReason) {
+        guard currentCall?.call == nil else { return }
+        callClear()
     }
 }
 
 // MARK: - VICallDelegate
 extension CallViewModel: VICallDelegate {
     func call(_ call: VICall, didConnectWithVideo video: Bool, headers: [String: String]?) {
-        guard let currentCall else {
+        guard currentCall?.call == call else {
             call.delegate = nil
             call.hangup()
             callClear()
             return
-        }
-
-        switch call.direction {
-        case .incoming:
-            currentCall.completePushProcessing()
-        case .outgoing:
-            provider.reportOutgoingCall(with: currentCall.uuid, connectedAt: Date())
-            let callinfo = CXCallUpdate()
-            callinfo.localizedCallerName = call.userDisplayName
-            callinfo.applyVoximplantConfiguration(hasVideo: true)
-            provider.reportCall(with: currentCall.uuid, updated: callinfo)
-        default:
-            break
         }
         DispatchQueue.main.async {
             self.data.state = .callConnected(call.userDisplayName ?? "Unknown user")
@@ -279,8 +250,7 @@ extension CallViewModel: VICallDelegate {
     }
 
     func call(_ call: VICall, didDisconnectWithReason reason: VICallDisconnectReason, headers: [String: String]?) {
-        guard let currentCall else { return }
-        let endReason: CXCallEndedReason = reason == .answeredElsewhere ? .answeredElsewhere : .remoteEnded
+        guard currentCall?.call == call else { return }
         switch reason {
         case .answeredElsewhere:
             showError(.answeredElsewhere)
@@ -289,13 +259,13 @@ extension CallViewModel: VICallDelegate {
         default:
             break
         }
-        reportCallEnded(currentCall.uuid, endReason)
+        callClear()
     }
 
     func call(_ call: VICall, didFailWithError error: VICallConnectionError, headers: [String: String]?) {
-        guard let currentCall else { return }
-        reportCallEnded(currentCall.uuid, .failed)
+        guard currentCall?.call == call else { return }
         showError(.startCallFailed(error.description))
+        callClear()
     }
 
     func callDidStartReconnecting(_ call: VICall) {
@@ -320,161 +290,50 @@ extension CallViewModel: VICallDelegate {
 extension CallViewModel: PushCallNotifierDelegate {
     func pushCallNotifier(
         _ notifier: PushCallNotifier,
-        didReceiveIncomingPush push: VoximplantPush,
+        didReceiveIncomingPush payload: [AnyHashable: Any],
         with completion: @escaping () -> Void
     ) {
-        guard currentCall == nil else {
-            if currentCall?.uuid == push.callUuid {
-                print("already managing call \(push.callUuid)")
-            } else {
-                print("skipped new call \(push.callUuid)")
-            }
-            return
-        }
-
         requestCameraAccess { _ in }
-        currentCall = CallWrapper(uuid: push.callUuid, call: nil, withPushCompletion: completion)
-
-        let update = CXCallUpdate()
-        update.remoteHandle = CXHandle(type: .generic, value: push.remoteNumber)
-        update.localizedCallerName = push.remoteDisplayName
-        update.applyVoximplantConfiguration(hasVideo: true)
-        provider.reportNewIncomingCall(with: push.callUuid, update: update) { [weak self] error in
-            guard error != nil else { return }
-            self?.currentCall?.completePushProcessing()
-            self?.callClear()
+        callKitHelper.reportIncomingPush(payload, pushCompletion: completion) { [weak self] error in
+            guard let self, error != nil, self.currentCall == nil else { return }
+            self.callClear()
         }
-
         loginService.login { [weak self] result in
-            guard let self, case .failure = result else { return }
-            reportCallEnded(push.callUuid, .failed)
+            guard let self, case .failure = result, self.currentCall == nil else { return }
+            self.callClear()
         }
     }
 }
 
-// MARK: - CXProviderDelegate
-extension CallViewModel: CXProviderDelegate {
-    func providerDidReset(_ provider: CXProvider) {
-        currentCall?.call?.reject(with: .decline, headers: nil)
-    }
-
-    func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
-        guard currentCall == nil else {
-            action.fail()
-            return
-        }
-        applyVideoSettings {
-            guard let call = self.callManager.createCall(destination: self.destination, settings: self.callSettings) else {
-                action.fail()
-                return
-            }
-            self.currentCall = CallWrapper(uuid: action.callUUID, call: call)
-            call.start()
-            DispatchQueue.main.async {
-                self.isInCall = true
-                self.data.state = .callConnecting
-            }
-            action.fulfill()
-        }
-    }
-
-    func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
-        guard let currentCall, let call = currentCall.call else {
-            action.fail()
-            return
-        }
-        guard !currentCall.hasStarted else {
-            action.fail()
-            return
-        }
-        applyVideoSettings {
-            call.answer(with: self.callSettings)
-            action.fulfill()
-        }
-    }
-
-    func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
-        guard let currentCall, let call = currentCall.call else {
-            action.fail()
-            return
-        }
-
-        let decline = call.direction == .incoming && call.state == .created
-        if decline {
-            call.reject(with: .decline, headers: nil)
-        } else {
-            call.hangup(withHeaders: nil)
-        }
-        action.fulfill(withDateEnded: Date())
-    }
-
-    func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
-        guard let call = currentCall?.call else {
-            action.fail()
-            return
-        }
-        call.muteAudio(action.isMuted) { _ in }
+// MARK: - VICallKitHelperDelegate
+extension CallViewModel: VICallKitHelperDelegate {
+    func callKitHelper(_ callKitHelper: VICallKitHelper, call: VICall, didChangeMuteStatus muted: Bool) {
         DispatchQueue.main.async {
-            self.data.isMuted = action.isMuted
-        }
-        action.fulfill()
-    }
-
-    func provider(_ provider: CXProvider, perform action: CXPlayDTMFCallAction) {
-        guard let call = currentCall?.call else {
-            action.fail()
-            return
-        }
-        call.sendDTMF(action.digits) { error in
-            if error == nil {
-                action.fulfill()
-            } else {
-                action.fail()
-            }
+            guard self.currentCall?.call == call else { return }
+            self.data.isMuted = muted
         }
     }
 
-    func provider(_ provider: CXProvider, execute transaction: CXTransaction) -> Bool {
-        if transaction.actions.first is CXStartCallAction {
-            print("execute start call transaction immediately")
-            return false
-        }
+    func callKitHelper(_ callKitHelper: VICallKitHelper, call: VICall, didChangeHoldStatus onHold: Bool) {}
 
-        if clientIsLoggedIn, currentCall?.call != nil {
-            print("execute transaction immediately")
-            return false
-        }
-
-        // We take the first action cause transaction does not contain more than one in current implementation
-        guard let endCallAction = transaction.actions.first as? CXEndCallAction else {
-            return true
-        }
-
-        let callUUID = endCallAction.callUUID
-        print("should reject VICall with callUUID: \(callUUID) after receiving")
-        pendingEndCallActions.append(callUUID)
-        endCallAction.fulfill(withDateEnded: Date())
-        callClear()
-        return true
-    }
-
-    func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
-        audioManager.callKitProviderDidActivateAudioSession()
-    }
-
-    func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
-        audioManager.callKitProviderDidDeactivateAudioSession()
+    func callKitHelper(
+        _ callKitHelper: VICallKitHelper,
+        willAnswerCall call: VICall,
+        withSettings settings: VICallSettings
+    ) -> VICallSettings {
+        prepareCallSettings(cameraGranted: AVCaptureDevice.authorizationStatus(for: .video) == .authorized)
+        return callSettings
     }
 }
 
 // MARK: - Private helpers
 extension CallViewModel {
-    private func reportCallEnded(_ uuid: UUID, _ endReason: CXCallEndedReason) {
-        guard currentCall?.uuid == uuid else { return }
-        provider.pendingCallActions(of: CXAction.self, withCall: uuid).forEach { $0.fail() }
-        provider.reportCall(with: uuid, endedAt: Date(), reason: endReason)
-        currentCall?.completePushProcessing()
-        callClear()
+    private func endCurrentCall(_ call: VICall) {
+        if call.direction == .incoming, call.state == .created {
+            callKitHelper.rejectCall(call, with: .decline) { _ in }
+        } else {
+            callKitHelper.hangupCall(call) { _ in }
+        }
     }
 
     private func requestCameraAccess(completion: @escaping (Bool) -> Void) {
@@ -488,20 +347,20 @@ extension CallViewModel {
         }
     }
 
-    private func applyVideoSettings(_ continuation: @escaping () -> Void) {
+    private func applyVideoSettings(_ completion: @escaping () -> Void) {
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         if status == .notDetermined {
             AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
                 self?.queue.async {
                     guard let self else { return }
                     self.prepareCallSettings(cameraGranted: granted)
-                    continuation()
+                    completion()
                 }
             }
             return
         }
         prepareCallSettings(cameraGranted: status == .authorized)
-        continuation()
+        completion()
     }
 
     private func prepareCallSettings(cameraGranted: Bool) {
@@ -522,44 +381,15 @@ extension CallViewModel {
         }
     }
 
-    private func commitPendingTransactions() {
-        for transaction in provider.pendingTransactions {
-            for action in transaction.actions {
-                switch action {
-                case let startAction as CXStartCallAction:
-                    provider(provider, perform: startAction)
-                case let answerAction as CXAnswerCallAction:
-                    provider(provider, perform: answerAction)
-                case let endAction as CXEndCallAction:
-                    provider(provider, perform: endAction)
-                case let muteAction as CXSetMutedCallAction:
-                    provider(provider, perform: muteAction)
-                case let dtmfAction as CXPlayDTMFCallAction:
-                    provider(provider, perform: dtmfAction)
-                default:
-                    break
-                }
-            }
-        }
-    }
-
-    private func failPendingTransactions() {
-        for transaction in provider.pendingTransactions {
-            for action in transaction.actions {
-                action.fail()
-            }
-        }
-    }
-
     private func observeLoginState() {
         loginService.$isLoggedIn
             .receive(on: self.queue)
             .sink { [weak self] isLoggedIn in
-                guard let self else { return }
-                self.clientIsLoggedIn = isLoggedIn
-                guard !isLoggedIn, currentCall != nil else { return }
-                failPendingTransactions()
-                callClear()
+                guard let self, !isLoggedIn, self.currentCall != nil else { return }
+                if let call = self.currentCall?.call {
+                    self.endCurrentCall(call)
+                }
+                self.callClear()
             }
             .store(in: &cancellables)
     }

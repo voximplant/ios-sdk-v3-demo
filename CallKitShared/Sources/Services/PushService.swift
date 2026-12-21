@@ -5,8 +5,8 @@
 import Foundation
 import VoximplantCore
 
-final class PushService {
-    nonisolated(unsafe) static let shared = PushService()
+public final class PushService {
+    nonisolated(unsafe) public static let shared = PushService()
 
     private let client: VIClient
     private let bundleId: String
@@ -41,7 +41,7 @@ final class PushService {
         }
     }
 
-    func handlePushNotification(pushPayload: [AnyHashable: Any]) -> UUID? {
+    public func handlePushNotification(pushPayload: [AnyHashable: Any]) -> UUID? {
         client.handlePushNotification(pushPayload: pushPayload)
     }
 }

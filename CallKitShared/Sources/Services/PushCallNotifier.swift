@@ -7,7 +7,7 @@ import PushKit
 public protocol PushCallNotifierDelegate: AnyObject {
     func pushCallNotifier(
         _ notifier: PushCallNotifier,
-        didReceiveIncomingPush push: VoximplantPush,
+        didReceiveIncomingPush payload: [AnyHashable: Any],
         with completion: @escaping () -> Void
     )
 }
@@ -39,7 +39,7 @@ extension PushCallNotifier: PKPushRegistryDelegate {
         for type: PKPushType,
         completion pushCompletion: @escaping () -> Void
     ) {
-        handleIncomingPush(payload: payload, pushCompletion: pushCompletion)
+        delegate?.pushCallNotifier(self, didReceiveIncomingPush: payload.dictionaryPayload, with: pushCompletion)
     }
 
     @available(iOS 26.4, *)
@@ -49,7 +49,7 @@ extension PushCallNotifier: PKPushRegistryDelegate {
         metadata: PKVoIPPushMetadata,
         withCompletionHandler pushCompletion: @escaping () -> Void
     ) {
-        handleIncomingPush(payload: payload, pushCompletion: pushCompletion)
+        delegate?.pushCallNotifier(self, didReceiveIncomingPush: payload.dictionaryPayload, with: pushCompletion)
     }
 
     public func pushRegistry(_ registry: PKPushRegistry, didUpdate pushCredentials: PKPushCredentials, for type: PKPushType) {
@@ -62,14 +62,5 @@ extension PushCallNotifier: PKPushRegistryDelegate {
             PushService.shared.unregister(voIPPushToken: pushToken, completion: nil)
         }
         pushToken = nil
-    }
-
-    private func handleIncomingPush(payload: PKPushPayload, pushCompletion: @escaping () -> Void) {
-        guard let callUuid = pushService.handlePushNotification(pushPayload: payload.dictionaryPayload),
-              let push = VoximplantPush(from: payload.dictionaryPayload, callUuid: callUuid) else {
-            return
-        }
-
-        delegate?.pushCallNotifier(self, didReceiveIncomingPush: push, with: pushCompletion)
     }
 }

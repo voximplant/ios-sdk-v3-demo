@@ -188,17 +188,12 @@ extension CallViewModel: VICallManagerDelegate {
         withVideo video: Bool,
         headers: [String: String]?
     ) {
-        guard currentCall?.call == nil else {
-            call.reject(with: .decline)
-            return
-        }
         guard let incomingCallUuid = call.callKitUUID, let user = call.user, let displayName = call.userDisplayName else {
             call.reject(with: .decline)
             return
         }
 
         requestCameraAccess { _ in }
-        currentCall = CallWrapper(uuid: incomingCallUuid, call: call)
         callKitHelper.reportNewIncomingCall(call, hasVideo: true) { [weak self] error in
             guard let self else { return }
             if let error {
@@ -209,6 +204,7 @@ extension CallViewModel: VICallManagerDelegate {
                 self.callClear()
                 return
             }
+            self.currentCall = CallWrapper(uuid: incomingCallUuid, call: call)
             DispatchQueue.main.async {
                 self.data.state = .incomingCall(displayName)
                 self.isInCall = true

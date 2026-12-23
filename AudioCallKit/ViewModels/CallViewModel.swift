@@ -152,6 +152,27 @@ extension CallViewModel: VICallManagerDelegate {
             }
         }
     }
+
+    func callManager(_ callManager: VICallManager, pushDidExpire callKitUUID: UUID, reason: VIPushExpireReason) {
+        print("push expired \(callKitUUID), reason: \(reason)")
+        guard currentCall?.uuid == callKitUUID, currentCall?.call == nil else { return }
+
+        let endReason: CXCallEndedReason
+        switch reason {
+        case .sessionTerminated, .callAlreadyEnded:
+            endReason = .remoteEnded
+        case .answeredElsewhere:
+            endReason = .answeredElsewhere
+            showError(.answeredElsewhere)
+        case .callNotFound, .callNotCreated, .feedbackPayloadInvalid, .unknown:
+            endReason = .failed
+        @unknown default:
+            endReason = .failed
+        }
+
+        pendingEndCallActions.removeAll { $0 == callKitUUID }
+        reportCallEnded(callKitUUID, endReason)
+    }
 }
 
 // MARK: - VICallDelegate

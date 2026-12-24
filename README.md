@@ -9,7 +9,14 @@ The applications are developed using SwiftUI.
 |---|---|
 | [AudioCall](AudioCall) | Audio call demo |
 | [AudioCallKit](AudioCallKit) | Audio call demo with [CallKit](https://developer.apple.com/documentation/callkit) and [PushKit](https://developer.apple.com/documentation/pushkit) integration |
-| [VideoCallKitHelper](VideoCallKitHelper) | Video call demo with [CallKit](https://developer.apple.com/documentation/callkit) and [PushKit](https://developer.apple.com/documentation/pushkit) integration |
+| [VideoCallKitHelper](VideoCallKitHelper) | Video call demo with [CallKit](https://developer.apple.com/documentation/callkit) integration through the `VoximplantCallKitHelper` framework, and [PushKit](https://developer.apple.com/documentation/pushkit) |
+
+## Packages
+
+Opening a project also loads these local packages:
+
+- `Shared` exposes `CommonUI`: login, audio devices, and the shared UI. All three demos link it.
+- `CallKitShared` exposes the CallKit extensions, the CallKit logo, the call wrapper, and push handling. Only AudioCallKit and VideoCallKitHelper link it. Audio Call does not.
 
 ## Requirements
 

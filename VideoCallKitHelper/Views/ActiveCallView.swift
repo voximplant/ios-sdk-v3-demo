@@ -8,8 +8,11 @@ import VoximplantCalls
 
 struct ActiveCallView: View {
     @EnvironmentObject private var callViewModel: CallViewModel
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var audioDevicesViewModel = AudioDevicesViewModel()
     @State private var localPreviewFrame: CGRect = .zero
+    @State private var isAppActive = false
+    @State private var keepRenderer = false
 
     private enum Constants {
         static let padding: CGFloat = 32
@@ -30,6 +33,10 @@ struct ActiveCallView: View {
 
     private var showsVideo: Bool {
         callViewModel.localVideoStream != nil || callViewModel.remoteVideoStream != nil
+    }
+
+    private var shouldShowLocalRenderer: Bool {
+        callViewModel.localVideoStream != nil && (isAppActive || keepRenderer)
     }
 
     private var showsCallControls: Bool {
@@ -121,21 +128,36 @@ struct ActiveCallView: View {
         }
         .coordinateSpace(name: "callScreen")
         .toast(error: $callViewModel.callError)
+        .onAppear {
+            setAppActive(scenePhase == .active)
+        }
+        .onChange(of: scenePhase) { phase in
+            setAppActive(phase == .active)
+        }
+        .onChange(of: callViewModel.localVideoStream?.id) { _ in
+            keepRenderer = isAppActive && callViewModel.localVideoStream != nil
+        }
     }
 
     @ViewBuilder
     private var localPreview: some View {
         if let localVideoStream = callViewModel.localVideoStream {
-            VIVideoRendererView(videoStream: localVideoStream, resizeMode: .fill)
-                .frame(width: Constants.localPreviewWidth, height: Constants.localPreviewHeight)
-                .clipShape(RoundedRectangle(cornerRadius: Constants.localPreviewRadius))
-                .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
-                .overlay(alignment: .bottomTrailing) {
-                    cameraSwitchButton
-                        .padding(8)
+            Group {
+                if shouldShowLocalRenderer {
+                    VIVideoRendererView(videoStream: localVideoStream, resizeMode: .fill)
+                } else {
+                    Color.black
                 }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, Constants.cardInset)
+            }
+            .frame(width: Constants.localPreviewWidth, height: Constants.localPreviewHeight)
+            .clipShape(RoundedRectangle(cornerRadius: Constants.localPreviewRadius))
+            .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
+            .overlay(alignment: .bottomTrailing) {
+                cameraSwitchButton
+                    .padding(8)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.trailing, Constants.cardInset)
         }
     }
 
@@ -144,7 +166,7 @@ struct ActiveCallView: View {
         if let remoteVideoStream = callViewModel.remoteVideoStream {
             VIVideoRendererView(videoStream: remoteVideoStream, resizeMode: .fill)
                 .ignoresSafeArea()
-        } else if let localVideoStream = callViewModel.localVideoStream {
+        } else if let localVideoStream = callViewModel.localVideoStream, shouldShowLocalRenderer {
             VIVideoRendererView(videoStream: localVideoStream, resizeMode: .fill)
                 .ignoresSafeArea()
         }
@@ -311,6 +333,13 @@ struct ActiveCallView: View {
             Color.clear.background(.ultraThinMaterial)
         }
         .ignoresSafeArea()
+    }
+
+    private func setAppActive(_ active: Bool) {
+        isAppActive = active
+        if active {
+            keepRenderer = callViewModel.localVideoStream != nil
+        }
     }
 
     private func formatDuration(_ duration: TimeInterval) -> String {

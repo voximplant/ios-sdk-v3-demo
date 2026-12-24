@@ -120,6 +120,7 @@ struct ActiveCallView: View {
             }
         }
         .coordinateSpace(name: "callScreen")
+        .toast(error: $callViewModel.callError)
     }
 
     @ViewBuilder

@@ -14,7 +14,7 @@ A sample video call demo application with [CallKit](https://developer.apple.com/
 
 ### CallKit 
 
-<img src="../screenshots/videocallkithelper_inc_call.png" width=220> <img src="../screenshots/videocallkithelper_active_call.png" width=220>
+<img src="../screenshots/videocallkithelper_inc_call.png" width=220> <img src="../screenshots/videocallkithelper_callkit_active_call.png" width=220>
 
 ## Features
 

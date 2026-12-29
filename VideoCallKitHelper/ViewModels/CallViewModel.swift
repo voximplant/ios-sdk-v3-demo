@@ -55,6 +55,7 @@ final class CallViewModel: NSObject, ObservableObject {
         providerConfiguration.supportedHandleTypes = [.generic]
         providerConfiguration.ringtoneSound = "noisecollector-beam.aiff"
         providerConfiguration.iconTemplateImageData = UIImage.callKitLogo?.pngData()
+        providerConfiguration.supportsVideo = true
         callKitHelper.configure(with: providerConfiguration)
         self.observeLoginState()
     }

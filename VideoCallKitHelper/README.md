@@ -4,7 +4,17 @@ A sample video call demo application with [CallKit](https://developer.apple.com/
 
 ## Usage
 
-(WIP add screenshots)
+### Login
+
+<img src="../screenshots/videocallkithelper_login.png" width=220> <img src="../screenshots/videocallkithelper_start_call.png" width=220>
+
+### Active call
+
+<img src="../screenshots/videocallkithelper_inc_call_app.png" width=220> <img src="../screenshots/videocallkithelper_active_call_app.png" width=220> <img src="../screenshots/videocallkithelper_switch_audio.png" width=220> <img src="../screenshots/videocallkithelper_switch_effect.png" width=220>
+
+### CallKit 
+
+<img src="../screenshots/videocallkithelper_inc_call.png" width=220> <img src="../screenshots/videocallkithelper_active_call.png" width=220>
 
 ## Features
 

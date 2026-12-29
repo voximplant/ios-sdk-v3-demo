@@ -25,10 +25,10 @@ struct LoginView: View {
         ZStack {
             VStack(spacing: Constants.viewsSpacing) {
                 ViewThatFits(in: .horizontal) {
-                    Text("Video Callkit helper demo")
+                    Text("Video CallKit helper demo")
                         .font(FontSet.largeTitle)
                         .lineLimit(1)
-                    Text("Video Callkit\nhelper demo")
+                    Text("Video CallKit\nhelper demo")
                         .font(FontSet.largeTitle)
                         .multilineTextAlignment(.center)
                         .lineLimit(2)

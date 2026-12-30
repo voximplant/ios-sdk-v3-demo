@@ -1,6 +1,6 @@
 # Video Call Kit Helper
 
-A sample video call demo application with [CallKit](https://developer.apple.com/documentation/callkit) and [PushKit](https://developer.apple.com/documentation/pushkit) integration, built with SwiftUI using the [Voximplant iOS SDK 3.x](https://github.com/voximplant/ios-sdk-releases).
+A sample video call demo application with [CallKit](https://developer.apple.com/documentation/callkit) and [PushKit](https://developer.apple.com/documentation/pushkit) integration, built with SwiftUI using the [Voximplant iOS SDK 3.x](https://github.com/voximplant/ios-sdk-releases). CallKit is integrated through the [`VoximplantCallKitHelper`](https://voximplant.com/docs/references/ios_v3/callkithelper/documentation/voximplantcallkithelper/) framework.
 
 ## Usage
 
@@ -22,14 +22,16 @@ A sample video call demo application with [CallKit](https://developer.apple.com/
 - Make and receive video calls
 - Local and remote video on the call screen
 - Turn the camera on and off, and switch between the front and back cameras
-- Background blur and a background image on iOS 18
-- CallKit integration through `VICallKitHelper` (native iOS call UI, call history, system call management)
+- Mute the microphone and switch the audio output device
+- Background blur and a background image on iOS 18 through [`VoximplantVideoEffects`](https://voximplant.com/docs/references/ios_v3/videoeffects/documentation/voximplantvideoeffects/)
+- CallKit integration through [`VICallKitHelper`](https://voximplant.com/docs/references/ios_v3/callkithelper/documentation/voximplantcallkithelper/vicallkithelper/) (native iOS call UI, call history, system call management)
 - Push notifications for incoming calls
 
 ## Getting Started
 
 1. Open `video-call-kit-helper.xcodeproj` in Xcode.
-2. Build and run on a real device (required for CallKit).
+2. Build and run on a real device (required for CallKit, PushKit, and the camera).
+3. Allow camera and microphone access when the app asks for it.
 
 ## Invite Link
 

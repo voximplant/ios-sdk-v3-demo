@@ -55,6 +55,7 @@ final class CallViewModel: NSObject, ObservableObject {
         providerConfiguration.supportedHandleTypes = [.generic]
         providerConfiguration.ringtoneSound = "noisecollector-beam.aiff"
         providerConfiguration.iconTemplateImageData = UIImage.callKitLogo?.pngData()
+        providerConfiguration.supportsVideo = true
         callKitHelper.configure(with: providerConfiguration)
         self.observeLoginState()
     }
@@ -188,7 +189,7 @@ extension CallViewModel: VICallManagerDelegate {
         withVideo video: Bool,
         headers: [String: String]?
     ) {
-        guard let incomingCallUuid = call.callKitUUID, let user = call.user, let displayName = call.userDisplayName else {
+        guard let incomingCallUuid = call.callKitUUID, let displayName = call.userDisplayName else {
             call.reject(with: .decline)
             return
         }
